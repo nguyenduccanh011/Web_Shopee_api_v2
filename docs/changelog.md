@@ -1,0 +1,32 @@
+﻿# Documentation Changelog
+
+## 2025-10-05
+- Documented captured fields for Shopee order detail API and refreshed Last Updated stamp in `docs/shopee_api.md`.
+- Added internal orders API (MVP) specification covering list/detail endpoints and error envelope in `docs/shopee_api.md`.
+
+## 2025-10-04
+- Added Shopee order persistence schema (orders/items/packages) and documented storage behavior in README + architecture notes.
+- Added `docs/todo.md` as the shared task list (pending confirmation / in progress / completed sections).
+- Updated workflow with to-do list protocol (post-task suggestions, confirmation via TODO markers, requirement clarifications).
+- Added explicit Shopee order status catalogue (`ShopeeOrderStatus` enum) and documented meanings in `docs/shopee_api.md`; CLI now warns on unsupported `--status` values.
+- Updated `php artisan shopee:fetch-orders` docs with detail batching options and persistence summary; recorded diagnostics sync workflow.
+- Updated diagnostics time filters to use date pickers defaulting to the last 14 days (accepting dates or timestamps) and added automatic token refresh for diagnostics actions.
+- Captured order-detail field mapping and default optional fields in `docs/shopee_api.md`.
+- Extended workflow guide with manual verification checklist for the order sync slice.
+- Logged diagnostics UI enhancement that can trigger the CLI-backed sync from the browser.
+
+## 2025-10-03
+- Initial documentation scaffold: README, workflow, Shopee API notes, and changelog skeleton.
+- Added guidance about Vietnamese responses in README, then removed per stakeholder request.
+- Documented Shopee authorization flow and token endpoints in `docs/shopee_api.md`, then converted content to English for compatibility.
+- Clarified communication rule: conversations in Vietnamese, repository documentation in English.
+- Updated `docs/workflow.md` to require stakeholder approval before adding new tasks and to propose follow-up work only after delivering features.
+- Extended `docs/shopee_api.md` with order list and detail endpoints plus outstanding TODOs; captured MVP objective in README.
+- Added draft sample request/response payloads for auth and order endpoints to `docs/shopee_api.md`.
+- Created Laravel skeleton under `backend/`, documented project structure and tooling notes in README, architecture, and workflow docs.
+- Implemented Shopee integration core (tokens table, service client, console commands, callback route) and updated docs to explain CLI usage.
+- Updated Shopee signature rules, response structure, and CLI options after referencing authorization doc (2025-09-16); refreshed services and documentation accordingly.
+- Documented latest order API parameters (response_optional_fields, logistics_channel_id, pending flag) and extended CLI/client support.
+- Added internal diagnostics UI at `/admin/shopee/diagnostics` for quick connectivity checks (pending auth hardening).
+- Updated workflow to require documenting verification steps and usage guidance after each feature.
+- Stored authorization code alongside tokens (migration + diagnostics display) to support API flows needing original code.

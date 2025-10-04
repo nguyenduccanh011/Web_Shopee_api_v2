@@ -1,0 +1,66 @@
+﻿# Web Shopee API v2
+
+  - Valid values for `--status` follow Shopee's documented lifecycle: see `docs/shopee_api.md` (UNPAID → COMPLETED).
+# Web Shopee API v2
+
+Internal tool for syncing data from Shopee and generating lightweight operational reports while remaining deployable on shared hosting.
+
+## Working Principles
+- `MVP-first`: implement only the minimum features needed for the core sync-and-report flow.
+- `TODO/FIXME/NOTE`: flag pending questions, defects, or noteworthy context directly in code or docs.
+- `SOLID`: keep components small, cohesive, and designed around interfaces for future growth.
+- `Shopee API docs on demand`: request the latest partner documentation from the product owner before touching new endpoints.
+- `TODO for confirmations`: record open questions with TODO markers so they are tracked explicitly.
+- `Living documentation`: update the files under `docs/` whenever behavior or assumptions change.
+- `Vietnamese communication, English docs`: converse in Vietnamese while keeping repository documentation in English (ASCII friendly).
+
+## Documentation Map
+- `docs/workflow.md`: hands-on development process and conventions.
+- `docs/architecture.md`: current and planned system structure.
+- `docs/shopee_api.md`: integration details and open Shopee API questions.
+- `docs/changelog.md`: history of documentation updates.
+
+## Project Structure
+- `backend/`: Laravel 12 skeleton for shared-hosting deployment.
+- `docs/`: living documentation for workflow, architecture, and API integration.
+- Root utilities: `composer.phar` for dependency management when Composer is unavailable globally.
+
+## Current Status
+Laravel skeleton created under `backend/`; use `php composer.phar` from the repository root to manage dependencies. TODO: document environment variables and deployment notes once the first integration runs end-to-end.
+
+### MVP objective
+Successfully authenticate with Shopee and retrieve data from at least one API endpoint (starting with `order/get_order_list`), then expand integrations incrementally with stakeholder approval.
+
+## Local Setup (temporary)
+1. Run `php composer.phar install` inside `backend/` if dependencies need reinstalling.
+2. Copy `backend/.env.example` to `backend/.env` and adjust database credentials for local testing. Default setup uses SQLite (`database/database.sqlite`).
+3. Provide Shopee credentials in `.env`: `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_SHOP_ID` or `SHOPEE_MAIN_ACCOUNT_ID`, `SHOPEE_REDIRECT_URL`.
+4. Execute `php artisan migrate` from `backend/` to create the Shopee token, order, item, and package tables.
+5. Execute `php artisan serve` from `backend/` to verify the skeleton boots (optional).
+6. TODO: add shared-hosting specific deployment checklist after first successful sync.
+
+## Shopee CLI utilities
+- `php artisan shopee:auth-link [--redirect=...]`: output the authorization URL to share with the seller. Uses `SHOPEE_REDIRECT_URL` when the option is omitted.
+- `php artisan shopee:fetch-orders [options]`: fetches orders using the stored token, calls `order/get_order_list` and `order/get_order_detail`, and persists the normalized payload into `shopee_orders` / `shopee_order_items` / `shopee_order_packages`. Idempotent per `order_sn`; updates existing rows when Shopee changes the order state.
+  - Core options: `--from`, `--to`, `--range-field`, `--page-size`, `--cursor`, `--status`, `--request-pending`, `--optional-fields`, `--logistics-channel`.
+  - Detail payload options: `--detail-fields` (comma-separated optional fields for `get_order_detail`) and `--detail-batch-size` (1-50, defaults to 50).
+  - The command prints a short summary (new vs updated orders) and surfaces the next pagination cursor when more data is available.
+  - Valid values for `--status` follow Shopee's documented lifecycle (`UNPAID`, `READY_TO_SHIP`, ..., `COMPLETED`). See `docs/shopee_api.md` for details.
+- Authorization callback endpoint: `GET /shopee/callback` captures `code` + `shop_id`/`main_account_id`, exchanges for tokens, and stores them in the `shopee_tokens` table.
+
+## Diagnostics tooling
+- `/admin/shopee/diagnostics`: internal-only page to generate auth links, inspect shop info/order list responses, and trigger the CLI-powered order synchronization without leaving the browser. The sync form mirrors the CLI options and streams the artisan output for quick verification. TODO: secure with authentication before external rollout.
+
+- Diagnostics auto-refreshes the stored Shopee token before calling APIs; re-authorize only when refresh fails.
+- Time range pickers default to the last 14 days and accept calendar input (converted to Unix timestamps behind the scenes).
+## Data persistence (MVP)
+- `shopee_tokens`: stores access and refresh tokens alongside expiry timestamps and synchronization metadata.
+- `shopee_orders`: one row per `order_sn`, including buyer basics, monetary totals, recipient address, timestamps, and the raw Shopee payload for auditing.
+- `shopee_order_items`: child table holding the `item_list` entries mapped from the detail payload.
+- `shopee_order_packages`: child table capturing package metadata (package number, carrier, logistics channel, tracking reference).
+
+
+
+
+
+

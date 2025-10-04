@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Services\Shopee;
+
+use Illuminate\Support\Facades\Http;
+
+class ShopeeClient
+{
+    private const PRODUCTION_HOST = 'https://partner.shopeemobile.com';
+    private const SANDBOX_HOST = 'https://openplatform.sandbox.test-stable.shopee.sg';
+
+    public function __construct(private readonly ShopeeSignature $signature)
+    {
+    }
+
+    public function getAuthorizationUrl(string $redirectUrl, ?int $timestamp = null): string
+    {
+        $timestamp ??= time();
+        $path = '/api/v2/shop/auth_partner';
+
+        $query = $this->signedQuery($path, $timestamp);
+        $query['redirect'] = $redirectUrl;
+
+        return $this->host() . $path . '?' . http_build_query($query);
+    }
+
+    public function exchangeToken(string $code, ?int $shopId = null, ?int $mainAccountId = null): array
+    {
+        $timestamp = time();
+        $path = '/api/v2/auth/token/get';
+        $query = $this->signedQuery($path, $timestamp);
+
+        $body = array_filter([
+            'code' => $code,
+            'shop_id' => $shopId,
+            'main_account_id' => $mainAccountId,
+            'partner_id' => (int) config('shopee.partner_id'),
+        ], static fn ($value) => $value !== null);
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->post($this->host() . $path . '?' . http_build_query($query), $body);
+
+        return $response->json();
+    }
+
+    public function refreshToken(string $refreshToken, ?int $shopId = null, ?int $merchantId = null): array
+    {
+        $timestamp = time();
+        $path = '/api/v2/auth/access_token/get';
+        $query = $this->signedQuery($path, $timestamp);
+
+        $body = array_filter([
+            'refresh_token' => $refreshToken,
+            'partner_id' => (int) config('shopee.partner_id'),
+            'shop_id' => $shopId,
+            'merchant_id' => $merchantId,
+        ], static fn ($value) => $value !== null);
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->post($this->host() . $path . '?' . http_build_query($query), $body);
+
+        return $response->json();
+    }
+
+    public function getShopInfo(string $accessToken, int $shopId): array
+    {
+        $timestamp = time();
+        $path = '/api/v2/shop/get_shop_info';
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getOrderList(
+        string $accessToken,
+        int $shopId,
+        string $timeRangeField,
+        int $timeFrom,
+        int $timeTo,
+        int $pageSize = 50,
+        ?string $cursor = null,
+        ?string $orderStatus = null,
+        bool $requestOrderStatusPending = false,
+        array|string|null $responseOptionalFields = null,
+        ?int $logisticsChannelId = null
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/order/get_order_list';
+        $optionalFields = is_array($responseOptionalFields)
+            ? implode(',', array_filter($responseOptionalFields))
+            : $responseOptionalFields;
+
+        $query = array_filter(
+            array_merge(
+                $this->signedQuery($path, $timestamp, [
+                    ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                    ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+                ]),
+                [
+                    'access_token' => $accessToken,
+                    'shop_id' => $shopId,
+                    'time_range_field' => $timeRangeField,
+                    'time_from' => $timeFrom,
+                    'time_to' => $timeTo,
+                    'page_size' => $pageSize,
+                    'cursor' => $cursor,
+                    'order_status' => $orderStatus,
+                    'response_optional_fields' => $optionalFields,
+                    'request_order_status_pending' => $requestOrderStatusPending ? 'true' : null,
+                    'logistics_channel_id' => $logisticsChannelId,
+                ]
+            ),
+            static fn ($value) => $value !== null && $value !== ''
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getOrderDetail(
+        string $accessToken,
+        int $shopId,
+        array $orderSnList,
+        array|string|null $responseOptionalFields = null,
+        bool $requestOrderStatusPending = false
+    ): array {
+        if (empty($orderSnList)) {
+            return [];
+        }
+
+        $timestamp = time();
+        $path = '/api/v2/order/get_order_detail';
+        $optionalFields = is_array($responseOptionalFields)
+            ? implode(',', array_filter($responseOptionalFields))
+            : $responseOptionalFields;
+
+        $query = array_filter(
+            array_merge(
+                $this->signedQuery($path, $timestamp, [
+                    ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                    ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+                ]),
+                [
+                    'access_token' => $accessToken,
+                    'shop_id' => $shopId,
+                    'order_sn_list' => implode(',', $orderSnList),
+                    'response_optional_fields' => $optionalFields,
+                    'request_order_status_pending' => $requestOrderStatusPending ? 'true' : null,
+                ]
+            ),
+            static fn ($value) => $value !== null && $value !== ''
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    private function host(): string
+    {
+        return config('shopee.use_sandbox') ? self::SANDBOX_HOST : self::PRODUCTION_HOST;
+    }
+
+    private function signedQuery(string $path, int $timestamp, array $context = []): array
+    {
+        return [
+            'partner_id' => config('shopee.partner_id'),
+            'timestamp' => $timestamp,
+            'sign' => $this->signature->generate($path, $timestamp, $context),
+        ];
+    }
+
+    private function commonHeaders(): array
+    {
+        return [
+            'Content-Type' => 'application/json',
+        ];
+    }
+}
