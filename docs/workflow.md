@@ -39,7 +39,7 @@ _Last updated: 2025-10-05_
 - Run artisan commands from `backend/` (e.g., `php artisan migrate`, `php artisan shopee:fetch-orders`).
 - Authorization callback lives at `/shopee/callback`; ensure hosting environment allows HTTPS callback if required by Shopee.
 
-## Manual verification â€“ Shopee order sync
+## Manual verification - Shopee order sync
 1. Run `php artisan migrate` to ensure the order, item, and package tables exist.
 2. Trigger `php artisan shopee:fetch-orders --from=<unix> --to=<unix>` with a narrow window (e.g., latest 24h) so the detail calls stay under rate limits.
 3. Confirm the command summary reports new or updated orders and note the next cursor for follow-up runs.

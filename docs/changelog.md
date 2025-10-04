@@ -2,7 +2,10 @@
 
 ## 2025-10-05
 - Documented captured fields for Shopee order detail API and refreshed Last Updated stamp in `docs/shopee_api.md`.
+- Implemented internal orders API endpoints (`GET /api/orders`, `/api/orders/{order_sn}`) feeding from persisted Shopee data.
 - Added internal orders API (MVP) specification covering list/detail endpoints and error envelope in `docs/shopee_api.md`.
+- Updated workflow to document the Git commit expectations (commit after each confirmed task).
+- Added admin orders dashboard (`/admin/orders`) that consumes the internal API with filters, pagination, and detail view.
 
 ## 2025-10-04
 - Added Shopee order persistence schema (orders/items/packages) and documented storage behavior in README + architecture notes.

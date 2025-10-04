@@ -486,6 +486,35 @@ GET /api/v2/order/get_order_detail?partner_id=300123&timestamp=1707085200&sign=<
 ### GET /api/orders
 - Purpose: return paginated orders stored locally for use by admin dashboards or integrations.
 - Query params:
+  - `status` (optional): one of Shopee order statuses; filters by exact match.
+  - `from`, `to` (optional): ISO `YYYY-MM-DD` or Unix timestamp; defaults to the last 14-day window ending today, capped at 15 days per Shopee restrictions.
+  - `page`, `per_page` (optional): pagination controls; `per_page` defaults to 20 and caps at 100.
+- Response 200 body:
+  - `data`: array of order summaries with `order_sn`, `order_status`, `total_amount`, `currency`, `cod`, `payment_method`, `shipping_carrier`, `create_time`, `update_time`, `ship_by_date`, `buyer_username`, `region`, `item_count`, `package_count`.
+  - `meta`: pagination metadata (`current_page`, `per_page`, `total`, `last_page`).
+  - `filters`: echo of effective filters (status, from, to).
+- Notes:
+  - Results sorted by `update_time` desc by default.
+  - When `from`/`to` are missing, backend applies the safe 14-day window to avoid scanning the entire table.
+
+### GET /api/orders/{order_sn}
+- Purpose: retrieve full order snapshot with nested items and packages.
+- Path param: `order_sn` (string).
+- Response 200 body:
+  - `order`: order header fields (see "Fields captured in local schema").
+  - `items`: array of item entries including pricing and promotion info.
+  - `packages`: array with logistics/package data.
+  - `recipient`: expanded recipient address.
+  - `buyer`: buyer id/username and seller notes.
+  - `raw_payload`: optional full Shopee payload when debugging (pass `include=payload`).
+- Error 404: `{ "message": "Order not found." }`.
+- Error 400: returned when `order_sn` is empty or malformed.
+
+### Error envelope
+Errors follow `{ "message": string, "code": string|null }` with appropriate HTTP status (400/404/500).
+\n### GET /api/orders
+- Purpose: return paginated orders stored locally for use by admin dashboards or integrations.
+- Query params:
   - status (optional): one of Shopee order statuses; filters exact match.
   - rom, 	o (optional): ISO YYYY-MM-DD or Unix timestamp; default is the last 14 days window.
   - page, per_page (optional): pagination controls; per_page max 100, default 20.
@@ -512,4 +541,5 @@ GET /api/v2/order/get_order_detail?partner_id=300123&timestamp=1707085200&sign=<
 
 ### Error envelope
 Errors follow { "message": string, "code": string|null } with appropriate HTTP status (400/404/500).
+
 

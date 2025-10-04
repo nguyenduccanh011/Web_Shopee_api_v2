@@ -1,8 +1,5 @@
 ﻿# Web Shopee API v2
 
-  - Valid values for `--status` follow Shopee's documented lifecycle: see `docs/shopee_api.md` (UNPAID → COMPLETED).
-# Web Shopee API v2
-
 Internal tool for syncing data from Shopee and generating lightweight operational reports while remaining deployable on shared hosting.
 
 ## Working Principles
@@ -48,9 +45,13 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
   - Valid values for `--status` follow Shopee's documented lifecycle (`UNPAID`, `READY_TO_SHIP`, ..., `COMPLETED`). See `docs/shopee_api.md` for details.
 - Authorization callback endpoint: `GET /shopee/callback` captures `code` + `shop_id`/`main_account_id`, exchanges for tokens, and stores them in the `shopee_tokens` table.
 
+### Internal API stubs
+- `GET /api/orders`: returns paginated orders stored locally. Supports `status`, `from`, `to`, `page`, and `per_page` query params (defaults to last 14 days, max 100 per page).
+- `GET /api/orders/{order_sn}`: returns detailed order payload (items, packages, recipient, buyer). Accepts `include=payload` to embed the raw Shopee payload for debugging.
 ## Diagnostics tooling
 - `/admin/shopee/diagnostics`: internal-only page to generate auth links, inspect shop info/order list responses, and trigger the CLI-powered order synchronization without leaving the browser. The sync form mirrors the CLI options and streams the artisan output for quick verification. TODO: secure with authentication before external rollout.
 
+- `/admin/orders`: admin orders dashboard consuming the internal API (filters by status/date, paginated list, inline detail).
 - Diagnostics auto-refreshes the stored Shopee token before calling APIs; re-authorize only when refresh fails.
 - Time range pickers default to the last 14 days and accept calendar input (converted to Unix timestamps behind the scenes).
 ## Data persistence (MVP)
