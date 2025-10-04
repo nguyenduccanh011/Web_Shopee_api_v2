@@ -1,7 +1,8 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\Admin\ShopeeDiagnosticsController;
 use App\Http\Controllers\Admin\ShopeeOrderDashboardController;
+use App\Http\Controllers\Admin\ShopeeEscrowDashboardController;
 use App\Http\Controllers\ShopeeAuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,5 +15,8 @@ Route::match(['get', 'post'], '/admin/shopee/diagnostics', [ShopeeDiagnosticsCon
 
 Route::get('/admin/orders', ShopeeOrderDashboardController::class)
     ->name('admin.orders.index'); // TODO: protect with authentication before production
+
+Route::get('/admin/escrow', ShopeeEscrowDashboardController::class)
+    ->name('admin.escrow.index'); // TODO: protect with authentication before production
 
 Route::get('/shopee/callback', [ShopeeAuthController::class, 'callback']);

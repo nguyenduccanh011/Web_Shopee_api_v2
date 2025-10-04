@@ -4,6 +4,7 @@ _Last updated: 2025-10-05_
 
 ## Authorization Flow Overview
 1. Generate the authorization link and share it with the seller.
+> **NOTE:** Shopee access tokens expire in 4 hours. The app automatically refreshes them on demand using the stored refresh token, so you only need to re-authorize when Shopee revokes the grant or both tokens expire.
 2. Seller signs in and grants permission to the application.
 3. Shopee redirects back to the configured `redirect_url` with a single-use `code` plus `shop_id` or `main_account_id`.
 4. The application exchanges the `code` for `access_token` and `refresh_token`, then refreshes them periodically.
@@ -208,6 +209,31 @@ GET /api/v2/order/get_order_detail?partner_id=300123&timestamp=1707085200&sign=<
 }
 ```
 
+## Finance & Settlement APIs
+
+### `/api/v2/payment/get_escrow_detail`
+### `/api/v2/payment/get_escrow_list`
+- Purpose: retrieve escrow settlement rows within a release window so finance can track payouts by day/shop.
+- Method: `GET` with shop signature formula (`partner_id`, `timestamp`, `sign`, `access_token`, `shop_id`).
+- Required params: `release_time_from`, `release_time_to` (Unix timestamps), plus common auth params.
+- Optional params: `page_size` (1-100, default 40), `page_no` (>=1).
+- Response highlights: `escrow_list` entries with `order_sn`, `payout_amount`, `escrow_release_time`; `more` flag for pagination.
+- Notes:
+  - Align release window with Shopee settlement timezone (UTC) to avoid missing rows.
+  - Use alongside `/api/v2/payment/get_escrow_detail` to drill into per-order totals.
+
+- Purpose: fetch the full escrow and fee breakdown for a single `order_sn` so finance can reconcile payouts.
+- Method: `GET` with shop signature formula (`partner_id`, `timestamp`, `sign`, `access_token`, `shop_id`).
+- Required params: `order_sn`.
+- Response highlights:
+  - `order_income`: escrow totals, shipping charges, vouchers, platform fees, taxes, and adjustments (includes `escrow_amount`, `escrow_amount_after_adjustment`, `service_fee`, `commission_fee`, `shopee_shipping_rebate`, etc.).
+  - `items`: per-item pricing breakdown (original/selling/discounted prices, seller vs Shopee discounts, coin offsets, bundle indicators, activity metadata).
+  - `buyer_payment_info`: checkout snapshot (payment method, buyer-paid taxes/fees, vouchers, coins, packaging fees).
+  - `return_order_sn_list`: related return cases for cross-checking refunds.
+- Notes:
+  - Field list is extensive and region-dependent; capture the subset needed for revenue reporting first, then extend per stakeholder request.
+  - TODO: decide persistence model (aggregate vs per-field) and expose key metrics on dashboard/export.
+
 ## Open Items
 - TODO: replace draft payloads with official samples or real responses.
 - TODO: verify support and usage patterns for `request_order_status_pending` and `response_optional_fields` combinations across regions.
@@ -216,270 +242,51 @@ GET /api/v2/order/get_order_detail?partner_id=300123&timestamp=1707085200&sign=<
 
 ## Shopee API Catalog (reference)
 
-### Product
-- get_category
-- get_attribute_tree
-- get_brand_list
-- get_item_limit
-- get_item_list
-- get_item_base_info
-- get_item_extra_info
-- add_item
-- update_item
-- delete_item
-- init_tier_variation
-- update_tier_variation
-- get_model_list
-- add_model
-- update_model
-- delete_model
-- unlist_item
-- update_price
-- update_stock
-- boost_item
-- get_boosted_list
-- get_item_promotion
-- update_sip_item_price
-- search_item
-- get_comment
-- reply_comment
-- category_recommend
-- register_brand
-- get_recommend_attribute
-- get_weight_recommendation
-- get_size_chart_list
-- get_size_chart_detail
-- get_item_violation_info
-- get_variations
-- get_all_vehicle_list
-- get_vehicle_list_by_compatibility_detail
-- get_item_content_diagnosis_result
-- get_item_list_by_content_diagnosis
-- get_kit_item_limit
-- add_kit_item
-- update_kit_item
-- get_kit_item_info
-- get_ssp_list
-- get_ssp_info
-- add_ssp_item
-- link_ssp
-- unlink_ssp
-- get_aitem_by_pitem_id
-- search_attribute_value_list
-- get_main_item_list
-- get_direct_item_list
-- get_direct_shop_recommended_price
-- get_product_certification_rule
-- search_unpackaged_model_list
-- generate_kit_image
+This catalog only tracks the endpoints that matter for Web Shopee API v2. Use the table below to see current coverage and the backlog at a glance.
 
-### MediaSpace
-- init_video_upload
-- upload_video_part
-- complete_video_upload
-- get_video_upload_result
-- cancel_video_upload
-- upload_image
+Status legend: Covered = in use and documented, Planned = next target with docs ready, Pending Info = waiting for official doc or clarification, Not Needed = intentionally out of scope.
 
-### Media
-- upload_image
+| API | Category | Status | Notes |
+| --- | --- | --- | --- |
+| /api/v2/order/get_order_list | Orders & Fulfillment | Covered | Powers the CLI + diagnostics sync; upserts headers into local tables. |
+| /api/v2/order/get_order_detail | Orders & Fulfillment | Covered | Enriches items/packages data for dashboards. |
+| /api/v2/order/get_shipment_list | Logistics & Tracking | Planned | Doc received (2021-06-02); integrate to surface ready-to-ship packages. |
+| /api/v2/order/get_package_detail | Logistics & Tracking | Pending Info | Need latest payload reference before mapping additional package fields. |
+| /api/v2/payment/get_escrow_detail | Finance & Settlement | Planned | Doc received; fetch escrow breakdown per order for revenue/fee reporting. |
+| /api/v2/payment/get_escrow_list | Finance & Settlement | Planned | Doc received; list payout amount per release window to support daily settlement reporting. |
+| TBD - returns/refund endpoint | Returns & After-sales | Pending Info | Need official API name + schema to list refund/return cases. |
+| TBD - campaign/flash-sale endpoint | Promotions | Pending Info | Need endpoint list to annotate orders with promotion metadata. |
 
-### Shop
-- get_shop_info
-- get_profile
-- update_profile
-- get_warehouse_detail
-- get_shop_notification
-- get_authorised_reseller_brand
+For the exhaustive Shopee partner catalog, refer to the official documentation; we only mirror the subset relevant to this project.
 
-### Merchant
-- get_merchant_info
-- get_shop_list_by_merchant
-- get_merchant_warehouse_location_list
-- get_merchant_warehouse_list
-- get_warehouse_eligible_shop_list
-- get_merchant_prepaid_account_list
+### Orders & Fulfillment
+**Implemented / Documented**
+- order/get_order_list: batched list retrieval (15-day window) used by shopee:fetch-orders.
+- order/get_order_detail: detail enrichment (items, packages, buyer/recipient) stored in local tables.
 
-### Order
-- get_order_list
-- get_order_detail
-- get_shipment_list
-- search_package_list
-- get_package_detail
-- split_order
-- unsplit_order
-- cancel_order
-- handle_buyer_cancellation
-- set_note
-- get_pending_buyer_invoice_order_list
-- get_buyer_invoice_info
-- upload_invoice_doc
-- download_invoice_doc
-- handle_prescription_check
-- get_warehouse_filter_config
-- get_booking_list
-- get_booking_detail
-- generate_fbs_invoices
-- get_fbs_invoices_result
-- download_fbs_invoices
+**Planned / Needs Info**
+- order/get_shipment_list: newly provided doc; TODO integrate cursor-based package pulls for READY_TO_SHIP / RETRY_SHIP orders.
 
-### Logistics
-- get_shipping_parameter
-- get_mass_shipping_parameter
-- ship_order
-- mass_ship_order
-- update_shipping_order
-- get_tracking_number
-- get_mass_tracking_number
-- get_shipping_document_parameter
-- create_shipping_document
-- get_shipping_document_result
-- download_shipping_document
-- get_shipping_document_data_info
-- get_tracking_info
-- get_address_list
-- set_address_config
-- delete_address
-- get_channel_list
-- update_channel
-- get_operating_hours
-- get_operating_hour_restrictions
-- update_operating_hours
-- delete_special_operating_hour
-- batch_update_tpf_warehouse_tracking_status
-- batch_ship_order
-- update_tracking_status
-- get_booking_shipping_parameter
-- ship_booking
-- get_booking_tracking_number
-- get_booking_shipping_document_parameter
-- create_booking_shipping_document
-- get_booking_shipping_document_result
-- download_booking_shipping_document
-- get_booking_shipping_document_data_info
-- get_booking_tracking_info
-- download_to_label
-- create_shipping_document_job
-- get_shipping_document_job_status
-- download_shipping_document_job
-- get_mart_packaging_info
-- set_mart_packaging_info
-- update_self_collection_order_log
+### Logistics & Tracking
+**Planned / Needs Info**
+- order/get_package_detail: TODO confirm latest response fields (charges, tracking events) before wiring to dashboard.
+- logistics/get_tracking_info: TODO request latest specification; needed for live tracking history beyond package snapshots.
 
-### FirstMile
-- get_unbind_order_list
-- get_detail
-- generate_first_mile_tracking_number
-- bind_first_mile_tracking_number
-- unbind_first_mile_tracking_number
-- get_tracking_number_list
-- get_waybill
-- get_channel_list
-- get_courier_delivery_channel_list
-- get_transit_warehouse_list
-- generate_and_bind_first_mile_tracking_number
-- bind_courier_delivery_first_mile_tracking_number
-- unbind_first_mile_tracking_number_all
-- get_courier_delivery_detail
-- get_courier_delivery_waybill
-- get_courier_delivery_tracking_num
+### Finance & Settlement
+**Pending Info**
+- Plan settlement reporting slice using `/api/v2/payment/get_escrow_detail` (per-order) and `/api/v2/payment/get_escrow_list` (daily payout).
 
-### Payment
-- get_escrow_detail
-- set_shop_installment_status
-- get_shop_installment_status
-- get_payout_detail
-- set_item_installment_status
-- get_item_installment_status
-- get_payment_method_list
-- get_wallet_transaction_list
-- get_escrow_list
-- get_payout_info
-- get_billing_transaction_info
-- get_escrow_detail_batch
-- generate_income_statement
-- get_income_statement
-- generate_income_report
-- get_income_report
+### Returns & After-sales
+**Pending Info**
+- TODO: request returns/refund APIs (e.g., returns/get_return_list, returns/get_return_detail) to surface post-sales issues.
 
-### ShopFlashSale
-- get_time_slot_id
-- create_shop_flash_sale
-- get_item_criteria
-- add_shop_flash_sale_items
-- get_shop_flash_sale_list
-- get_shop_flash_sale
-- get_shop_flash_sale_items
-- update_shop_flash_sale
-- update_shop_flash_sale_items
-- delete_shop_flash_sale
-- delete_shop_flash_sale_items
+### Promotions & Campaigns
+**Pending Info**
+- TODO: request campaign/flash sale APIs (e.g., discount/get_discount_detail, campaign/get_campaign_list) so orders can be annotated with promotion context.
 
-### Returns
-- get_return_detail
-- get_return_list
-- confirm
-- dispute
-- get_available_solutions
-- offer
-- accept_offer
-- convert_image
-- upload_proof
-- query_proof
-- get_return_dispute_reason
-- cancel_dispute
-- get_shipping_carrier
-- upload_shipping_proof
-
-### AccountHealth
-- get_shop_performance
-- get_metric_source_detail
-- get_penalty_point_history
-- get_punishment_history
-- get_listings_with_issues
-- get_late_orders
-
-### Ads
-- get_total_balance
-- get_shop_toggle_info
-- get_recommended_keyword_list
-- get_recommended_item_list
-- get_all_cpc_ads_hourly_performance
-- get_all_cpc_ads_daily_performance
-- create_auto_product_ads
-- edit_auto_product_ads
-- get_product_campaign_daily_performance
-- get_product_campaign_hourly_performance
-- get_product_level_campaign_id_list
-- get_product_level_campaign_setting_info
-- create_manual_product_ads
-- edit_manual_product_ad_keywords
-- edit_manual_product_ads
-- get_create_product_ad_budget_suggestion
-- get_product_recommended_roi_target
-- get_ads_facil_shop_rate
-- check_create_gms_product_campaign_eligibility
-- create_gms_product_campaign
-- edit_gms_product_campaign
-- list_gms_user_deleted_item
-- edit_gms_item_product_campaign
-- get_gms_campaign_performance
-- get_gms_item_performance
-
-### Public
-- get_shops_by_partner
-- get_merchants_by_partner
-- get_access_token
-- refresh_access_token
-- get_token_by_resend_code
-- get_shopee_ip_ranges
-
-### Push
-- set_app_push_config
-- get_app_push_config
-- get_lost_push_message
-- confirm_consumed_lost_push_message
-
+### Notes
+- Update this section whenever a new Shopee document arrives or an endpoint moves from backlog to implementation.
+- When an endpoint is scoped out, move it to Not Needed with a short justification so the history is traceable.
 
 ## Internal Orders API (MVP)
 
@@ -519,7 +326,8 @@ Errors follow `{ "message": string, "code": string|null }` with appropriate HTTP
   - rom, 	o (optional): ISO YYYY-MM-DD or Unix timestamp; default is the last 14 days window.
   - page, per_page (optional): pagination controls; per_page max 100, default 20.
 - Response 200 body:
-  - data: array of order summaries containing order_sn, order_status, 	otal_amount, currency, cod, payment_method, shipping_carrier, create_time, update_time, ship_by_date, uyer_username, egion, item_count, package_count.
+  - data: array of order summaries containing order_sn, order_status, 	otal_amount, currency, cod, payment_method, shipping_carrier, create_time, update_time, ship_by_date, uyer_username, 
+egion, item_count, package_count.
   - meta: pagination metadata (current_page, per_page, 	otal, last_page).
   - ilters: echo of effective filters (status, from, to).
 - Notes:
@@ -533,9 +341,11 @@ Errors follow `{ "message": string, "code": string|null }` with appropriate HTTP
   - order: order header fields (see "Fields captured in local schema").
   - items: array of item entries including pricing and promotion info.
   - packages: array with logistics/package data.
-  - ecipient: expanded recipient address.
+  - 
+ecipient: expanded recipient address.
   - uyer: buyer id/username and seller notes.
-  - aw_payload: optional full Shopee payload when debugging (controlled via query include=payload).
+  - 
+aw_payload: optional full Shopee payload when debugging (controlled via query include=payload).
 - Error 404: { "message": "Order not found." }.
 - Error 400: returned when order_sn malformed.
 
@@ -543,3 +353,24 @@ Errors follow `{ "message": string, "code": string|null }` with appropriate HTTP
 Errors follow { "message": string, "code": string|null } with appropriate HTTP status (400/404/500).
 
 
+\n### order/get_package_detail (logistics enrichment)\n- Method: GET (shop signature formula).\n- Required params: package_number_list (comma-separated, max 50). Optional 
+equest_order_status_pending not applicable here.\n- Key response fields:\n  - package_number, order_sn, ulfillment_status, update_time, logistics_channel_id, shipping_carrier, llow_self_design_awb, ship_by_date, pickup_done_time, 	racking_number.
+  - pending_terms, parcel_chargeable_weight_gram, group_shipment_id, and TW-only virtual contact fields.
+  - Nested item_list (order_item_id, product_location_id, model_quantity) for the package.
+  - 
+ecipient_address (masked per region) and optional geolocation for BR channel 90026.
+- Use cases: enrich dashboard with live logistics status, populate package cards, and highlight issues (e.g. LOGISTICS_DELIVERY_FAILED).\n\n
+## Internal Settlement API
+
+### GET /api/escrow/payouts
+- Purpose: return Shopee payout entries for a release window plus daily aggregates.
+- Query params:
+  - `from`, `to` (optional): ISO `YYYY-MM-DD` or Unix timestamp; defaults to last 7 days (max 31-day window).
+  - `page_size` (optional): number of rows to request per Shopee call (1-100, default 40).
+- Response 200 body:
+  - `data`: array of entries with `order_sn`, `payout_amount`, `escrow_release_time` (ISO-8601).
+  - `summary`: daily buckets (`date`, `order_count`, `total_payout`).
+  - `meta`: includes `shop_id`, `from`, `to`, `entry_count`.
+- Notes:
+  - Backend auto-paginates through `/api/v2/payment/get_escrow_list` until Shopee returns `more = false`.
+  - Totals use Shopee’s payout amount as provided (currency derived from shop settings).

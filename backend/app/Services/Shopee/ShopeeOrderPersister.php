@@ -3,6 +3,7 @@
 namespace App\Services\Shopee;
 
 use App\Models\ShopeeOrder;
+use App\Models\ShopeeOrderPackage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,45 @@ class ShopeeOrderPersister
 
             return [$order->fresh(['items', 'packages']), $created];
         });
+    }
+
+    public function syncPackageDetails(array $packagePayloads): void
+    {
+        if (empty($packagePayloads)) {
+            return;
+        }
+
+        foreach ($packagePayloads as $payload) {
+            $packageNumber = Arr::get($payload, 'package_number');
+
+            if (! $packageNumber) {
+                continue;
+            }
+
+            $package = ShopeeOrderPackage::query()->where('package_number', $packageNumber)->first();
+
+            if (! $package instanceof ShopeeOrderPackage) {
+                continue;
+            }
+
+            $package->fill(array_filter([
+                'fulfillment_status' => Arr::get($payload, 'fulfillment_status'),
+                'status_updated_at' => $this->timestampToDateTime(Arr::get($payload, 'update_time')),
+                'allow_self_design_awb' => Arr::get($payload, 'allow_self_design_awb'),
+                'days_to_ship' => Arr::get($payload, 'days_to_ship'),
+                'package_ship_by_date' => $this->timestampToDateTime(Arr::get($payload, 'ship_by_date')),
+                'pickup_done_time' => $this->timestampToDateTime(Arr::get($payload, 'pickup_done_time')),
+                'is_split_up' => Arr::get($payload, 'is_split_up'),
+                'pending_terms' => Arr::get($payload, 'pending_terms'),
+                'parcel_chargeable_weight_gram' => Arr::get($payload, 'parcel_chargeable_weight_gram'),
+                'tracking_number_expiration_at' => $this->timestampToDateTime(Arr::get($payload, 'tracking_number_expiration_date')),
+                'recipient_address_snapshot' => Arr::get($payload, 'recipient_address'),
+                'tracking_number' => Arr::get($payload, 'tracking_number'),
+            ], static fn ($value) => $value !== null && $value !== ''));
+
+            $package->payload = array_merge($package->payload ?? [], $payload);
+            $package->save();
+        }
     }
 
     private function mapOrderAttributes(array $orderPayload, int $shopId, ?int $mainAccountId): array
@@ -122,6 +162,9 @@ class ShopeeOrderPersister
                 'shipping_carrier' => Arr::get($package, 'shipping_carrier'),
                 'logistics_channel_id' => Arr::get($package, 'logistics_channel_id'),
                 'package_status' => Arr::get($package, 'status'),
+                'allow_self_design_awb' => Arr::get($package, 'allow_self_design_awb'),
+                'package_ship_by_date' => $this->timestampToDateTime(Arr::get($package, 'ship_by_date')),
+                'pickup_done_time' => $this->timestampToDateTime(Arr::get($package, 'pickup_done_time')),
                 'payload' => $package,
             ], static fn ($value) => $value !== null && $value !== '');
         }

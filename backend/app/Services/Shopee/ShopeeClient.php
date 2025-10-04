@@ -1,5 +1,4 @@
-<?php
-
+﻿<?php\r\n\r\n
 namespace App\Services\Shopee;
 
 use Illuminate\Support\Facades\Http;
@@ -176,6 +175,96 @@ class ShopeeClient
         return $response->json();
     }
 
+    public function getPackageDetail(
+        string $accessToken,
+        int $shopId,
+        array $packageNumberList
+    ): array {
+        if (empty($packageNumberList)) {
+            return [];
+        }
+
+        $timestamp = time();
+        $path = '/api/v2/order/get_package_detail';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'package_number_list' => implode(',', $packageNumberList),
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getEscrowDetail(
+        string $accessToken,
+        int $shopId,
+        string $orderSn
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/payment/get_escrow_detail';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'order_sn' => $orderSn,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getEscrowList(
+        string $accessToken,
+        int $shopId,
+        int $releaseTimeFrom,
+        int $releaseTimeTo,
+        int $pageSize = 40,
+        int $pageNo = 1
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/payment/get_escrow_list';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            array_filter([
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'release_time_from' => $releaseTimeFrom,
+                'release_time_to' => $releaseTimeTo,
+                'page_size' => $pageSize,
+                'page_no' => $pageNo,
+            ], static fn ($value) => $value !== null)
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
     private function host(): string
     {
         return config('shopee.use_sandbox') ? self::SANDBOX_HOST : self::PRODUCTION_HOST;
@@ -197,3 +286,6 @@ class ShopeeClient
         ];
     }
 }
+
+
+

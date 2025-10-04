@@ -16,6 +16,8 @@ use Throwable;
 
 class ShopeeDiagnosticsController extends Controller
 {
+    private ?ShopeeToken $activeToken = null;
+
     public function __construct(
         private readonly ShopeeClient $client,
         private readonly ShopeeTokenManager $tokenManager,
@@ -25,6 +27,7 @@ class ShopeeDiagnosticsController extends Controller
     public function index(Request $request): View|RedirectResponse
     {
         $latestToken = $this->tokenManager->getLatestToken();
+        $this->activeToken = $latestToken;
         $action = $request->input('action');
         $result = null;
         $error = null;
@@ -32,6 +35,7 @@ class ShopeeDiagnosticsController extends Controller
         if ($latestToken instanceof ShopeeToken) {
             try {
                 $latestToken = $this->ensureFreshToken($latestToken);
+                $this->activeToken = $latestToken;
             } catch (Throwable $exception) {
                 $error = $exception->getMessage();
             }
@@ -46,6 +50,10 @@ class ShopeeDiagnosticsController extends Controller
         }
 
         $inputs = $this->buildInputDefaults($request);
+
+        if ($this->activeToken instanceof ShopeeToken) {
+            $latestToken = $this->activeToken;
+        }
 
         return view('shopee.diagnostics', [
             'latestToken' => $latestToken,
@@ -119,7 +127,17 @@ class ShopeeDiagnosticsController extends Controller
             ];
         }
 
-        return $callback($token);
+        $this->activeToken = $token;
+
+        $response = $callback($token);
+
+        if (($response['error'] ?? null) === 'error_auth') {
+            $token = $this->tokenManager->refresh($token);
+            $this->activeToken = $token;
+            $response = $callback($token);
+        }
+
+        return $response;
     }
 
     private function parseOptionalFields(?string $fields): ?array

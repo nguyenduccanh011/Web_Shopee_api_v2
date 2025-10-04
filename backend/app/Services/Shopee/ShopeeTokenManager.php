@@ -5,6 +5,7 @@ namespace App\Services\Shopee;
 use App\Models\ShopeeToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
+use RuntimeException;
 
 class ShopeeTokenManager
 {
@@ -25,6 +26,9 @@ class ShopeeTokenManager
     ): ShopeeToken {
         $resolvedShopId = $shopId ?? Arr::get($payload, 'shop_id');
         $resolvedMainAccountId = $mainAccountId ?? Arr::get($payload, 'main_account_id');
+
+        $resolvedShopId = $resolvedShopId ?: null;
+        $resolvedMainAccountId = $resolvedMainAccountId ?: null;
 
         $attributes = array_merge(
             $this->mapTokenAttributes($payload),
@@ -48,13 +52,12 @@ class ShopeeTokenManager
     {
         $response = $this->client->refreshToken(
             $token->refresh_token,
-            $token->shop_id,
-            $token->main_account_id
+            $token->shop_id ?: null,
+            $token->main_account_id ?: null
         );
 
         if (isset($response['error']) && $response['error']) {
-            // TODO: log or raise specific exception based on Shopee error payload.
-            return $token;
+            throw new RuntimeException(sprintf("Failed to refresh Shopee token: %s (%s)", $response['message'] ?? 'unknown error', $response['error']));
         }
 
         $token->fill($this->mapTokenAttributes($response));

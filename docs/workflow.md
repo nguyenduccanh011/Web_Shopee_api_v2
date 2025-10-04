@@ -3,6 +3,7 @@
 _Last updated: 2025-10-05_
 
 ## Principles Recap
+- Short docs, short slices: capture just enough reference material to deliver a vertical slice, then iterate with new docs as the code evolves.
 - Prioritise the MVP slice that syncs Shopee data and generates the minimal usable report.
 - Use TODO/FIXME/NOTE markers consistently in both code and docs.
 - Design changes to respect SOLID so refactoring for scale is manageable later.
@@ -37,6 +38,7 @@ _Last updated: 2025-10-05_
 ## Tooling Notes
 - Use `php composer.phar` from the repository root when Composer is unavailable globally.
 - Run artisan commands from `backend/` (e.g., `php artisan migrate`, `php artisan shopee:fetch-orders`).
+- Use `/admin/shopee/diagnostics` to refresh tokens on demand (any successful API action will auto-refresh the 4h access token using the stored refresh token; no need to re-authorize unless Shopee revokes access).
 - Authorization callback lives at `/shopee/callback`; ensure hosting environment allows HTTPS callback if required by Shopee.
 
 ## Manual verification - Shopee order sync

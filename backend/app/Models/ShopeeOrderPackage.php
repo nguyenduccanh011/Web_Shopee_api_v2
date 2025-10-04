@@ -13,6 +13,14 @@ class ShopeeOrderPackage extends Model
 
     protected $casts = [
         'payload' => 'array',
+        'allow_self_design_awb' => 'boolean',
+        'is_split_up' => 'boolean',
+        'pending_terms' => 'array',
+        'status_updated_at' => 'datetime',
+        'package_ship_by_date' => 'datetime',
+        'pickup_done_time' => 'datetime',
+        'tracking_number_expiration_at' => 'datetime',
+        'recipient_address_snapshot' => 'array',
     ];
 
     public function order()

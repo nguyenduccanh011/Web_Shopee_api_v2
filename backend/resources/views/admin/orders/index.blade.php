@@ -36,6 +36,13 @@
         .badge { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px; font-size: 11px; background: #fde68a; color: #92400e; margin-left: 6px; }
         .alert { background: #fee2e2; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; display: none; }
         .loading { font-size: 14px; color: #2563eb; display: none; }
+        .section-header { display: flex; justify-content: space-between; align-items: baseline; margin-top: 24px; margin-bottom: 12px; }
+        .section-header h2 { margin: 0; font-size: 18px; }
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .metric-card { background: #f3f4f6; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+        .metric-card span { font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
+        .metric-card strong { font-size: 16px; color: #111827; }
+        .subtle-text { font-size: 12px; color: #6b7280; margin-bottom: 12px; }
     </style>
 </head>
 <body>
@@ -44,7 +51,7 @@
         <div class="card">
             <h2>Filters</h2>
             <div class="alert" id="error-alert"></div>
-            <div class="loading" id="loading-indicator">Loading orders…</div>
+            <div class="loading" id="loading-indicator">Loading orders...</div>
             <form id="order-filters" class="filters">
                 <div>
                     <label for="status">Status</label>
@@ -107,8 +114,19 @@
             </div>
 
             <div class="card">
-                <h2>Order detail <span class="badge" id="detail-badge">None</span></h2>
+                <div class="section-header">
+                    <h2>Order detail</h2>
+                    <span class="badge" id="detail-badge">Select an order</span>
+                </div>
                 <div class="detail" id="order-detail">Select an order to view details.</div>
+
+                <div class="section-header">
+                    <h2>Escrow breakdown</h2>
+                    <span class="badge" id="escrow-badge">Select an order</span>
+                </div>
+                <div class="subtle-text" id="escrow-status">Select an order to load escrow detail.</div>
+                <div class="metrics-grid" id="escrow-summary"></div>
+                <div class="detail" id="escrow-detail">Escrow response will appear here.</div>
             </div>
         </div>
     </div>
@@ -125,6 +143,22 @@
         const loadingIndicator = document.getElementById('loading-indicator');
         const errorAlert = document.getElementById('error-alert');
         const resetFilters = document.getElementById('reset-filters');
+        const escrowBadge = document.getElementById('escrow-badge');
+        const escrowStatus = document.getElementById('escrow-status');
+        const escrowSummary = document.getElementById('escrow-summary');
+        const escrowTarget = document.getElementById('escrow-detail');
+
+        const ESCROW_SUMMARY_FIELDS = [
+            ['escrow_amount', 'Escrow amount'],
+            ['escrow_amount_after_adjustment', 'Escrow after adjustments'],
+            ['buyer_total_amount', 'Buyer total amount'],
+            ['coins', 'Coins (offset)'],
+            ['commission_fee', 'Commission fee'],
+            ['service_fee', 'Service fee'],
+            ['seller_transaction_fee', 'Seller transaction fee'],
+            ['actual_shipping_fee', 'Actual shipping fee'],
+            ['shopee_shipping_rebate', 'Shopee shipping rebate'],
+        ];
 
         let currentPage = 1;
         let lastPage = 1;
@@ -161,6 +195,7 @@
                 console.error(error);
                 showError(error.message || 'Unable to load orders');
                 ordersBody.innerHTML = '<tr><td colspan="8">Failed to load orders.</td></tr>';
+                resetEscrow();
             } finally {
                 showLoading(false);
             }
@@ -172,6 +207,9 @@
 
             if (!orders.length) {
                 ordersBody.innerHTML = '<tr><td colspan="8">No orders match the filters.</td></tr>';
+                detailBadge.textContent = 'Select an order';
+                detailTarget.textContent = 'Select an order to view details.';
+                resetEscrow();
                 return;
             }
 
@@ -218,11 +256,126 @@
                 return value;
             }
         }
+        function escapeHtml(value) {
+            if (value === null || value === undefined) {
+                return '';
+            }
+
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatMetric(value) {
+            if (value === null || value === undefined || value === '') {
+                return '-';
+            }
+
+            const number = Number(value);
+            if (Number.isFinite(number)) {
+                return number.toLocaleString(undefined, { maximumFractionDigits: 2 });
+            }
+
+            return escapeHtml(value);
+        }
+
+        function resetEscrow() {
+            escrowBadge.textContent = 'Select an order';
+            escrowStatus.textContent = 'Select an order to load escrow detail.';
+            escrowSummary.innerHTML = '';
+            escrowTarget.textContent = 'Escrow response will appear here.';
+        }
+
+        function setEscrowLoading(orderSn) {
+            escrowBadge.textContent = orderSn;
+            escrowStatus.textContent = 'Loading escrow detail...';
+            escrowSummary.innerHTML = '';
+            escrowTarget.textContent = 'Loading escrow detail...';
+        }
+
+        function renderEscrow(escrow, requestId = null) {
+            if (!escrow) {
+                renderEscrowError('Escrow detail is not available for this order.');
+                return;
+            }
+
+            escrowStatus.textContent = requestId
+                ? 'Escrow fetched successfully (request ' + requestId + ').'
+                : 'Escrow fetched successfully.';
+
+            const orderIncome = escrow.order_income || {};
+            const tiles = [];
+
+            ESCROW_SUMMARY_FIELDS.forEach(([key, label]) => {
+                if (orderIncome[key] !== undefined && orderIncome[key] !== null) {
+                    tiles.push(
+                        '<div class="metric-card"><span>' + escapeHtml(label) + '</span><strong>' + formatMetric(orderIncome[key]) + '</strong></div>'
+                    );
+                }
+            });
+
+            const returns = Array.isArray(escrow.return_order_sn_list) ? escrow.return_order_sn_list.filter(Boolean) : [];
+            if (returns.length) {
+                tiles.push(
+                    '<div class="metric-card"><span>Return orders</span><strong>' + returns.map(escapeHtml).join('<br>') + '</strong></div>'
+                );
+            }
+
+            escrowSummary.innerHTML = tiles.length
+                ? tiles.join('')
+                : '<div class="subtle-text">No summary metrics returned by Shopee.</div>';
+
+            escrowTarget.textContent = JSON.stringify(escrow, null, 2);
+        }
+
+        function renderEscrowError(message) {
+            escrowStatus.textContent = message;
+            escrowSummary.innerHTML = '';
+            escrowTarget.textContent = message;
+        }
+
+        async function loadEscrowDetail(orderSn) {
+            if (!orderSn) {
+                resetEscrow();
+                return;
+            }
+
+            setEscrowLoading(orderSn);
+
+            try {
+                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}/escrow`, {
+                    headers: { Accept: 'application/json' }
+                });
+
+                if (!response.ok) {
+                    let errorMessage = 'Unable to load escrow detail (' + response.status + ')';
+                    try {
+                        const errorPayload = await response.json();
+                        if (errorPayload && errorPayload.message) {
+                            errorMessage = errorPayload.message;
+                        }
+                    } catch (_ignored) {
+                        // ignore JSON parse failures
+                    }
+                    throw new Error(errorMessage);
+                }
+
+                const payload = await response.json();
+                renderEscrow(payload.escrow, payload.request_id || null);
+            } catch (error) {
+                console.error(error);
+                renderEscrowError(error.message || 'Failed to load escrow detail.');
+            }
+        }
+
 
         async function loadOrderDetail(orderSn) {
             if (!orderSn) return;
             detailBadge.textContent = orderSn;
-            detailTarget.textContent = 'Loading detail…';
+            detailTarget.textContent = 'Loading detail...';
 
             try {
                 const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}?include=payload`, {
@@ -290,9 +443,11 @@
             highlightRow(row);
             const orderSn = row.getAttribute('data-order-sn');
             loadOrderDetail(orderSn);
+            loadEscrowDetail(orderSn);
         });
 
         document.addEventListener('DOMContentLoaded', () => {
+            resetEscrow();
             fetchOrders();
         });
 
@@ -303,3 +458,8 @@
     </script>
 </body>
 </html>
+
+
+
+
+
