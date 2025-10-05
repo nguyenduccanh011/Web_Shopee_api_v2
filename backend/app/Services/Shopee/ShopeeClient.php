@@ -1,4 +1,6 @@
-﻿<?php\r\n\r\n
+<?php
+
+
 namespace App\Services\Shopee;
 
 use Illuminate\Support\Facades\Http;
@@ -84,6 +86,68 @@ class ShopeeClient
 
         return $response->json();
     }
+
+    public function getProductLevelCampaignIdList(
+        string $accessToken,
+        int $shopId,
+        ?string $adType = null,
+        int $offset = 0,
+        int $limit = 500
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/ads/get_product_level_campaign_id_list';
+
+        $limit = max(1, min(5000, $limit));
+
+        $query = array_filter(
+            array_merge(
+                $this->signedQuery($path, $timestamp, [
+                    ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                    ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+                ]),
+                [
+                    'access_token' => $accessToken,
+                    'shop_id' => $shopId,
+                    'ad_type' => $adType,
+                    'offset' => $offset,
+                    'limit' => $limit,
+                ]
+            ),
+            static fn ($value) => $value !== null && $value !== ''
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getAdsTotalBalance(
+        string $accessToken,
+        int $shopId
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/ads/get_total_balance';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
 
     public function getOrderList(
         string $accessToken,
@@ -286,6 +350,7 @@ class ShopeeClient
         ];
     }
 }
+
 
 
 

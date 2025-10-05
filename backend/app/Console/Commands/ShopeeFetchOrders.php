@@ -178,6 +178,8 @@ class ShopeeFetchOrders extends Command
                     continue;
                 }
 
+                $packageNumbers = collect();
+
                 foreach ($orderDetails as $orderDetail) {
                     try {
                         [$model, $created] = $orderPersister->persist($orderDetail, $shopId, $token->main_account_id);
@@ -186,6 +188,12 @@ class ShopeeFetchOrders extends Command
                             'status' => $model->order_status,
                             'total' => $model->total_amount,
                         ]);
+
+                        $packageNumbers = $packageNumbers->merge(
+                            collect(Arr::get($orderDetail, 'package_list', []))
+                                ->map(static fn ($package) => Arr::get($package, 'package_number'))
+                                ->filter()
+                        );
 
                         if ($created) {
                             $newOrders++;
@@ -196,6 +204,42 @@ class ShopeeFetchOrders extends Command
                         $this->error(sprintf('Failed to persist order %s: %s', Arr::get($orderDetail, 'order_sn', 'unknown'), $exception->getMessage()));
 
                         return self::FAILURE;
+                    }
+                }
+
+                if ($packageNumbers->isNotEmpty()) {
+                    $uniquePackageNumbers = $packageNumbers->unique()->values();
+
+                    $this->line(sprintf(
+                        'Syncing package details for %d package(s)...',
+                        $uniquePackageNumbers->count()
+                    ));
+
+                    foreach ($uniquePackageNumbers->chunk(50) as $packageChunk) {
+                        $packageResponse = $client->getPackageDetail(
+                            $token->access_token,
+                            $shopId,
+                            $packageChunk->all()
+                        );
+
+                        if (isset($packageResponse['error']) && $packageResponse['error']) {
+                            $this->error('Shopee API error (package detail): ' . $packageResponse['error'] . ' - ' . ($packageResponse['message'] ?? ''));
+
+                            return self::FAILURE;
+                        }
+
+                        $packagePayloads = Arr::get($packageResponse, 'response.package_list', []);
+
+                        if (empty($packagePayloads)) {
+                            $this->warn(sprintf(
+                                'Package detail endpoint returned no payload for chunk (%s).',
+                                implode(', ', $packageChunk->all())
+                            ));
+
+                            continue;
+                        }
+
+                        $orderPersister->syncPackageDetails($packagePayloads);
                     }
                 }
             }

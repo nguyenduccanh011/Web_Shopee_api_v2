@@ -41,8 +41,11 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
 - `php artisan shopee:fetch-orders [options]`: fetches orders using the stored token, calls `order/get_order_list` and `order/get_order_detail`, and persists the normalized payload into `shopee_orders` / `shopee_order_items` / `shopee_order_packages`. Idempotent per `order_sn`; updates existing rows when Shopee changes the order state.
   - Core options: `--from`, `--to`, `--range-field`, `--page-size`, `--cursor`, `--status`, `--request-pending`, `--optional-fields`, `--logistics-channel`.
   - Detail payload options: `--detail-fields` (comma-separated optional fields for `get_order_detail`) and `--detail-batch-size` (1-50, defaults to 50).
+  - Automatically batches `order/get_package_detail` calls (50 package numbers per chunk) after persisting orders to enrich logistics metadata in `shopee_order_packages`.
   - The command prints a short summary (new vs updated orders) and surfaces the next pagination cursor when more data is available.
   - Valid values for `--status` follow Shopee's documented lifecycle (`UNPAID`, `READY_TO_SHIP`, ..., `COMPLETED`). See `docs/shopee_api.md` for details.
+- `php artisan shopee:ads-balance`: fetches the ads total balance, stores a timestamped snapshot, and prints the synced amount.
+- `php artisan shopee:ads-sync-campaigns [--ad-type=]`: fetches the product-level campaign list (auto/manual) and upserts it into `shopee_ads_campaigns` for dashboard usage.
 - Authorization callback endpoint: `GET /shopee/callback` captures `code` + `shop_id`/`main_account_id`, exchanges for tokens, and stores them in the `shopee_tokens` table.
 
 ### Internal API stubs
@@ -52,6 +55,8 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
 - `/admin/shopee/diagnostics`: internal-only page to generate auth links, inspect shop info/order list responses, and trigger the CLI-powered order synchronization without leaving the browser. The sync form mirrors the CLI options and streams the artisan output for quick verification. TODO: secure with authentication before external rollout.
 
 - `/admin/orders`: admin orders dashboard consuming the internal API (filters by status/date, paginated list, inline detail).
+- `/admin/ads`: ads credit dashboard showing the latest balance snapshot history with a manual sync button.
+  - Campaign list and manual sync are now available; future releases will include performance metrics per campaign.
 - Diagnostics auto-refreshes the stored Shopee token before calling APIs; re-authorize only when refresh fails.
 - Time range pickers default to the last 14 days and accept calendar input (converted to Unix timestamps behind the scenes).
 ## Data persistence (MVP)

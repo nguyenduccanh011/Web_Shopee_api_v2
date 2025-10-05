@@ -269,7 +269,7 @@ For the exhaustive Shopee partner catalog, refer to the official documentation; 
 
 ### Logistics & Tracking
 **Planned / Needs Info**
-- order/get_package_detail: TODO confirm latest response fields (charges, tracking events) before wiring to dashboard.
+- order/get_package_detail: CLI `shopee:fetch-orders` now hits this endpoint after order detail sync to enrich package logistics data (50 package numbers per call). TODO confirm latest response fields (charges, tracking events) before exposing to dashboard.
 - logistics/get_tracking_info: TODO request latest specification; needed for live tracking history beyond package snapshots.
 
 ### Finance & Settlement
@@ -374,3 +374,10 @@ ecipient_address (masked per region) and optional geolocation for BR channel 900
 - Notes:
   - Backend auto-paginates through `/api/v2/payment/get_escrow_list` until Shopee returns `more = false`.
   - Totals use Shopee’s payout amount as provided (currency derived from shop settings).
+
+### ads/get_total_balance (ads credit snapshot)
+- Method: GET (shop signature formula with `access_token` + `shop_id`).
+- Usage: CLI `shopee:ads-balance` hits this endpoint, stores responses in `shopee_ads_balances`, and the admin dashboard `/admin/ads` surfaces the latest history.
+- Response: `data_timestamp` (Unix seconds for the snapshot) and `total_balance` (sum of paid + free credits).
+- TODO: capture sample payloads (including `warning`) once production access is available.
+- `/api/v2/ads/get_product_level_campaign_id_list` wired via `ShopeeAdsService::syncCampaigns()`; results stored in `shopee_ads_campaigns` and exposed on `/admin/ads`. TODO: extend to fetch setting info per campaign.

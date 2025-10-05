@@ -1,6 +1,7 @@
 # To-Do List
 
 ## Pending Confirmation
+- TODO: Review Shopee Ads performance/traffic APIs (e.g. get_all_cpc_ads_daily_performance, get_product_campaign_daily_performance) to capture shop visit metrics and plan dashboard integration.
 - TODO: Integrate returns/refund APIs to display post-sales issues on dashboard.
 - TODO: Explore campaign/flash sale APIs to annotate orders with promotion context.
 

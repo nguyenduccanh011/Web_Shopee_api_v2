@@ -66,7 +66,12 @@ class ShopeeOrderPersister
                 continue;
             }
 
+            $trackingNumber = Arr::get($payload, 'tracking_number', Arr::get($payload, 'first_mile_tracking_number'));
+
             $package->fill(array_filter([
+                'package_status' => Arr::get($payload, 'status'),
+                'shipping_carrier' => Arr::get($payload, 'shipping_carrier'),
+                'logistics_channel_id' => Arr::get($payload, 'logistics_channel_id'),
                 'fulfillment_status' => Arr::get($payload, 'fulfillment_status'),
                 'status_updated_at' => $this->timestampToDateTime(Arr::get($payload, 'update_time')),
                 'allow_self_design_awb' => Arr::get($payload, 'allow_self_design_awb'),
@@ -78,7 +83,7 @@ class ShopeeOrderPersister
                 'parcel_chargeable_weight_gram' => Arr::get($payload, 'parcel_chargeable_weight_gram'),
                 'tracking_number_expiration_at' => $this->timestampToDateTime(Arr::get($payload, 'tracking_number_expiration_date')),
                 'recipient_address_snapshot' => Arr::get($payload, 'recipient_address'),
-                'tracking_number' => Arr::get($payload, 'tracking_number'),
+                'tracking_number' => $trackingNumber,
             ], static fn ($value) => $value !== null && $value !== ''));
 
             $package->payload = array_merge($package->payload ?? [], $payload);
