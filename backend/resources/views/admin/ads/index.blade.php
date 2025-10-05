@@ -21,6 +21,17 @@
         .actions { display: flex; justify-content: flex-start; gap: 12px; }
         .actions form { display: flex; gap: 12px; align-items: center; }
         .actions form label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #4b5563; }
+        .actions form input[type="text"], .actions form input[type="date"] {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #d1d5db;
+            font-size: 14px;
+        }
+        .actions form input[type="text"]:focus, .actions form input[type="date"]:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 1px #2563eb33;
+        }
         button { padding: 10px 16px; border-radius: 8px; border: none; background: #2563eb; color: #fff; cursor: pointer; font-size: 14px; }
         button:hover { background: #1d4ed8; }
         select { padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 14px; }
@@ -129,6 +140,19 @@
                     </label>
                     <button type="submit">Sync campaign list</button>
                 </form>
+                <form method="POST" action="{{ route('admin.ads.sync') }}">
+                    @csrf
+                    <input type="hidden" name="target" value="campaign-settings">
+                    <label>
+                        <span>Campaign IDs</span>
+                        <input type="text" name="campaign_ids" placeholder="11111,22222">
+                    </label>
+                    <label>
+                        <span>Info types</span>
+                        <input type="text" name="info_types" value="1,2,3,4">
+                    </label>
+                    <button type="submit">Sync campaign settings</button>
+                </form>
             </div>
             @if($campaigns->isEmpty())
                 <p class="empty">No campaigns stored yet.</p>
@@ -137,20 +161,87 @@
                     <thead>
                         <tr>
                             <th>Campaign ID</th>
+                            <th>Name</th>
+                            <th>Status</th>
                             <th>Type</th>
-                            <th>Region</th>
+                            <th>Bidding</th>
+                            <th>Placement</th>
+                            <th>Budget</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Enhanced CPC</th>
+                            <th>ROAS target</th>
                             <th>Last synced</th>
-                            <th>Updated</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($campaigns as $campaign)
                             <tr>
                                 <td>{{ $campaign->campaign_id }}</td>
+                                <td>{{ $campaign->name ?? 'n/a' }}</td>
+                                <td>{{ $campaign->status ?? 'n/a' }}</td>
                                 <td>{{ $campaign->ad_type ?? 'n/a' }}</td>
-                                <td>{{ $campaign->region ?? 'n/a' }}</td>
+                                <td>{{ $campaign->bidding_method ?? 'n/a' }}</td>
+                                <td>{{ $campaign->placement ?? 'n/a' }}</td>
+                                <td>{{ $campaign->budget !== null ? number_format((float) $campaign->budget, 2) : 'n/a' }}</td>
+                                <td>{{ $campaign->start_time?->toDateString() ?? 'n/a' }}</td>
+                                <td>{{ $campaign->end_time?->toDateString() ?? 'n/a' }}</td>
+                                <td>{{ $campaign->enhanced_cpc === null ? 'n/a' : ($campaign->enhanced_cpc ? 'Yes' : 'No') }}</td>
+                                <td>{{ $campaign->roas_target !== null ? number_format((float) $campaign->roas_target, 2) : 'n/a' }}</td>
                                 <td>{{ $campaign->last_synced_at?->toIso8601String() ?? 'n/a' }}</td>
-                                <td>{{ $campaign->updated_at?->toIso8601String() ?? 'n/a' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </div>
+
+        <div class="card">
+            <h2>Daily performance</h2>
+            <div class="actions">
+                <form method="POST" action="{{ route('admin.ads.sync') }}">
+                    @csrf
+                    <input type="hidden" name="target" value="daily-performance">
+                    <label>
+                        <span>Start date</span>
+                        <input type="date" name="start_date" value="{{ now()->subDays(14)->toDateString() }}">
+                    </label>
+                    <label>
+                        <span>End date</span>
+                        <input type="date" name="end_date" value="{{ now()->subDay()->toDateString() }}">
+                    </label>
+                    <button type="submit">Sync daily performance</button>
+                </form>
+            </div>
+            @if($dailyPerformance->isEmpty())
+                <p class="empty">No daily performance data stored yet.</p>
+            @else
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Impressions</th>
+                            <th>Clicks</th>
+                            <th>CTR</th>
+                            <th>Expense</th>
+                            <th>Direct GMV</th>
+                            <th>Broad GMV</th>
+                            <th>Direct ROAS</th>
+                            <th>Broad ROAS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($dailyPerformance->sortByDesc('date') as $row)
+                            <tr>
+                                <td>{{ $row->date->toDateString() }}</td>
+                                <td>{{ number_format($row->impression ?? 0) }}</td>
+                                <td>{{ number_format($row->clicks ?? 0) }}</td>
+                                <td>{{ $row->ctr !== null ? number_format((float) $row->ctr, 2) . '%' : 'n/a' }}</td>
+                                <td>{{ $row->expense !== null ? number_format((float) $row->expense, 2) : 'n/a' }}</td>
+                                <td>{{ $row->direct_gmv !== null ? number_format((float) $row->direct_gmv, 2) : 'n/a' }}</td>
+                                <td>{{ $row->broad_gmv !== null ? number_format((float) $row->broad_gmv, 2) : 'n/a' }}</td>
+                                <td>{{ $row->direct_roas !== null ? number_format((float) $row->direct_roas, 2) : 'n/a' }}</td>
+                                <td>{{ $row->broad_roas !== null ? number_format((float) $row->broad_roas, 2) : 'n/a' }}</td>
                             </tr>
                         @endforeach
                     </tbody>

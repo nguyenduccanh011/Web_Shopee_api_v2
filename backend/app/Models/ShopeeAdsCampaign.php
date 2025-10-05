@@ -14,5 +14,14 @@ class ShopeeAdsCampaign extends Model
     protected $casts = [
         'payload' => 'array',
         'last_synced_at' => 'datetime',
+        'budget' => 'decimal:2',
+        'start_time' => 'datetime',
+        'end_time' => 'datetime',
+        'enhanced_cpc' => 'boolean',
+        'roas_target' => 'decimal:2',
+        'common_info' => 'array',
+        'manual_bidding_info' => 'array',
+        'auto_bidding_info' => 'array',
+        'auto_product_ads_info' => 'array',
     ];
 }

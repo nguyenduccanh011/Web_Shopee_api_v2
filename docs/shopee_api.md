@@ -380,4 +380,6 @@ ecipient_address (masked per region) and optional geolocation for BR channel 900
 - Usage: CLI `shopee:ads-balance` hits this endpoint, stores responses in `shopee_ads_balances`, and the admin dashboard `/admin/ads` surfaces the latest history.
 - Response: `data_timestamp` (Unix seconds for the snapshot) and `total_balance` (sum of paid + free credits).
 - TODO: capture sample payloads (including `warning`) once production access is available.
-- `/api/v2/ads/get_product_level_campaign_id_list` wired via `ShopeeAdsService::syncCampaigns()`; results stored in `shopee_ads_campaigns` and exposed on `/admin/ads`. TODO: extend to fetch setting info per campaign.
+- `/api/v2/ads/get_product_level_campaign_id_list` wired via `ShopeeAdsService::syncCampaigns()`; results stored in `shopee_ads_campaigns` and exposed on `/admin/ads`.
+- `/api/v2/ads/get_product_level_campaign_setting_info` wired to `ShopeeAdsService::syncCampaignSettings()` (chunks of 100 IDs, default info types 1-4). Populates columns on `shopee_ads_campaigns` (name, status, budget, placement, etc.) and surfaces them on `/admin/ads`.
+- `/api/v2/ads/get_all_cpc_ads_daily_performance` mapped to `ShopeeAdsService::syncDailyPerformance()` (validating <=31-day range). Persists rows in `shopee_ads_daily_performance` and powers the daily metrics table on `/admin/ads`.

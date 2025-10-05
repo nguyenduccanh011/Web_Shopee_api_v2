@@ -4,6 +4,7 @@ namespace App\Services\Shopee;
 
 use App\Models\ShopeeAdsBalance;
 use App\Models\ShopeeAdsCampaign;
+use App\Models\ShopeeAdsDailyPerformance;
 use App\Models\ShopeeToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -138,6 +139,225 @@ class ShopeeAdsService
         ];
     }
 
+    public function syncCampaignSettings(?array $campaignIds = null, array $infoTypeList = ['1', '2', '3', '4']): array
+    {
+        $token = $this->resolveActiveToken();
+
+        $campaignIds = $campaignIds !== null ? array_values(array_filter($campaignIds)) : ShopeeAdsCampaign::query()
+            ->where('shop_id', $token->shop_id)
+            ->pluck('campaign_id')
+            ->all();
+
+        $campaignIds = array_values(array_unique(array_map('intval', $campaignIds)));
+
+        if (empty($campaignIds) || empty($infoTypeList)) {
+            return ['synced' => 0];
+        }
+
+        $synced = 0;
+        $attemptedRefresh = false;
+        $normalizedInfoTypes = array_values(array_filter($infoTypeList, static fn ($value) => $value !== null && $value !== '')) ?: ['1'];
+        $chunks = array_chunk($campaignIds, 100);
+
+        foreach ($chunks as $chunk) {
+            $response = $this->client->getProductLevelCampaignSettingInfo(
+                $token->access_token,
+                $token->shop_id,
+                $chunk,
+                $normalizedInfoTypes
+            );
+
+            if (($response['error'] ?? null) === 'error_auth' && ! $attemptedRefresh) {
+                $token = $this->tokenManager->refresh($token);
+                $attemptedRefresh = true;
+                continue;
+            }
+
+            if (isset($response['error']) && $response['error']) {
+                throw new RuntimeException(sprintf(
+                    'Shopee ads campaign setting error: %s (%s)',
+                    $response['message'] ?? 'unknown error',
+                    $response['error']
+                ));
+            }
+
+            $payload = $response['response'] ?? [];
+            $campaignList = $payload['campaign_list'] ?? [];
+            $shopId = (int) ($payload['shop_id'] ?? $token->shop_id);
+            $region = Arr::get($payload, 'region');
+
+            if (empty($campaignList)) {
+                continue;
+            }
+
+            foreach ($campaignList as $campaign) {
+                $campaignId = (int) Arr::get($campaign, 'campaign_id');
+
+                if ($campaignId === 0) {
+                    continue;
+                }
+
+                $common = Arr::get($campaign, 'common_info', []);
+                $manual = Arr::get($campaign, 'manual_bidding_info');
+                $auto = Arr::get($campaign, 'auto_bidding_info');
+                $autoProducts = Arr::get($campaign, 'auto_product_ads_info');
+                $duration = Arr::get($common, 'campaign_duration', []);
+
+                $model = ShopeeAdsCampaign::query()->firstOrNew([
+                    'shop_id' => $shopId,
+                    'campaign_id' => $campaignId,
+                ]);
+
+                $model->fill([
+                    'ad_type' => Arr::get($campaign, 'ad_type', Arr::get($common, 'ad_type', $model->ad_type)),
+                    'region' => $region ?: $model->region,
+                    'name' => Arr::get($common, 'ad_name'),
+                    'status' => Arr::get($common, 'campaign_status'),
+                    'bidding_method' => Arr::get($common, 'bidding_method'),
+                    'placement' => Arr::get($common, 'campaign_placement'),
+                    'budget' => $this->normalizeAmount(Arr::get($common, 'campaign_budget')),
+                    'start_time' => $this->timestampToCarbon(Arr::get($duration, 'start_time')),
+                    'end_time' => $this->timestampToCarbon(Arr::get($duration, 'end_time')),
+                    'enhanced_cpc' => Arr::get($manual, 'enhanced_cpc'),
+                    'roas_target' => $this->normalizeAmount(Arr::get($auto, 'roas_target')),
+                    'common_info' => $common ?: null,
+                    'manual_bidding_info' => $manual ?: null,
+                    'auto_bidding_info' => $auto ?: null,
+                    'auto_product_ads_info' => $autoProducts ?: null,
+                    'last_synced_at' => CarbonImmutable::now(),
+                ]);
+
+                $existingPayload = $model->payload ?? [];
+                $existingPayload['settings'] = $campaign;
+                $model->payload = $existingPayload;
+
+                $model->save();
+
+                $synced++;
+            }
+
+            $attemptedRefresh = false;
+        }
+
+        return ['synced' => $synced];
+    }
+
+    public function syncDailyPerformance(CarbonImmutable $startDate, CarbonImmutable $endDate): array
+    {
+        if ($startDate->greaterThan($endDate)) {
+            throw new RuntimeException('Start date must be before or equal to end date.');
+        }
+
+        if ($startDate->diffInDays($endDate) > 30) {
+            throw new RuntimeException('Date range cannot exceed 31 days as per Shopee limits.');
+        }
+
+        $today = CarbonImmutable::now()->endOfDay();
+
+        if ($endDate->greaterThan($today)) {
+            throw new RuntimeException('End date cannot be in the future.');
+        }
+
+        $lowerBound = $today->subMonths(6);
+
+        if ($startDate->lessThan($lowerBound)) {
+            throw new RuntimeException('Start date cannot be earlier than 6 months ago.');
+        }
+
+        $token = $this->resolveActiveToken();
+
+        $startString = $this->formatShopeeDate($startDate);
+        $endString = $this->formatShopeeDate($endDate);
+
+        $attemptedRefresh = false;
+
+        $response = $this->client->getAllCpcAdsDailyPerformance(
+            $token->access_token,
+            $token->shop_id,
+            $startString,
+            $endString
+        );
+
+        if (($response['error'] ?? null) === 'error_auth' && ! $attemptedRefresh) {
+            $token = $this->tokenManager->refresh($token);
+            $attemptedRefresh = true;
+
+            $response = $this->client->getAllCpcAdsDailyPerformance(
+                $token->access_token,
+                $token->shop_id,
+                $startString,
+                $endString
+            );
+        }
+
+        if (isset($response['error']) && $response['error']) {
+            throw new RuntimeException(sprintf(
+                'Shopee ads daily performance error: %s (%s)',
+                $response['message'] ?? 'unknown error',
+                $response['error']
+            ));
+        }
+
+        $payload = $response['response'] ?? [];
+
+        $synced = 0;
+
+        foreach ($payload as $entry) {
+            $dateString = Arr::get($entry, 'date');
+            $date = $this->parseDate($dateString);
+
+            if (! $date instanceof CarbonImmutable) {
+                continue;
+            }
+
+            ShopeeAdsDailyPerformance::query()->updateOrCreate(
+                [
+                    'shop_id' => $token->shop_id,
+                    'date' => $date->toDateString(),
+                ],
+                [
+                    'impression' => $this->toInt(Arr::get($entry, 'impression')),
+                    'clicks' => $this->toInt(Arr::get($entry, 'clicks')),
+                    'ctr' => $this->toDecimal(Arr::get($entry, 'ctr'), 4),
+                    'direct_order' => $this->toInt(Arr::get($entry, 'direct_order')),
+                    'broad_order' => $this->toInt(Arr::get($entry, 'broad_order')),
+                    'direct_conversions' => $this->toDecimal(Arr::get($entry, 'direct_conversions'), 4),
+                    'broad_conversions' => $this->toDecimal(Arr::get($entry, 'broad_conversions'), 4),
+                    'direct_item_sold' => $this->toInt(Arr::get($entry, 'direct_item_sold')),
+                    'broad_item_sold' => $this->toInt(Arr::get($entry, 'broad_item_sold')),
+                    'direct_gmv' => $this->toDecimal(Arr::get($entry, 'direct_gmv')),
+                    'broad_gmv' => $this->toDecimal(Arr::get($entry, 'broad_gmv')),
+                    'expense' => $this->toDecimal(Arr::get($entry, 'expense')),
+                    'cost_per_conversion' => $this->toDecimal(Arr::get($entry, 'cost_per_conversion')),
+                    'direct_roas' => $this->toDecimal(Arr::get($entry, 'direct_roas'), 4),
+                    'broad_roas' => $this->toDecimal(Arr::get($entry, 'broad_roas'), 4),
+                    'payload' => $entry,
+                ]
+            );
+
+            $synced++;
+        }
+
+        return ['synced' => $synced];
+    }
+
+    public function getDailyPerformance(int $days = 14): Collection
+    {
+        $days = max(1, min(90, $days));
+        $from = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
+        $token = $this->tokenManager->getLatestToken();
+
+        $query = ShopeeAdsDailyPerformance::query()
+            ->orderByDesc('date')
+            ->where('date', '>=', $from->toDateString());
+
+        if ($token instanceof ShopeeToken && $token->shop_id !== null) {
+            $query->where('shop_id', $token->shop_id);
+        }
+
+        return $query->get();
+    }
+
     public function getCampaigns(int $limit = 50): Collection
     {
         return ShopeeAdsCampaign::query()
@@ -182,4 +402,68 @@ class ShopeeAdsService
 
         return number_format((float) $value, 2, '.', '');
     }
+
+    private function formatShopeeDate(CarbonImmutable $date): string
+    {
+        return $date->format('d-m-Y');
+    }
+
+    private function parseDate(?string $value): ?CarbonImmutable
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::createFromFormat('d-m-Y', $value);
+        } catch (\Throwable) {
+            try {
+                return CarbonImmutable::parse($value);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+    }
+
+    private function toInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        return (int) $value;
+    }
+
+    private function toDecimal(mixed $value, int $scale = 2): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        return number_format((float) $value, $scale, '.', '');
+    }
+
+    private function timestampToCarbon(mixed $value): ?CarbonImmutable
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $intValue = (int) $value;
+
+        if ($intValue <= 0) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromTimestamp($intValue);
+    }
+
 }

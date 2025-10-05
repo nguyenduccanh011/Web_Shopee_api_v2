@@ -46,6 +46,8 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
   - Valid values for `--status` follow Shopee's documented lifecycle (`UNPAID`, `READY_TO_SHIP`, ..., `COMPLETED`). See `docs/shopee_api.md` for details.
 - `php artisan shopee:ads-balance`: fetches the ads total balance, stores a timestamped snapshot, and prints the synced amount.
 - `php artisan shopee:ads-sync-campaigns [--ad-type=]`: fetches the product-level campaign list (auto/manual) and upserts it into `shopee_ads_campaigns` for dashboard usage.
+- `php artisan shopee:ads-sync-campaign-settings [--campaign-ids=] [--info-types=]`: fetches detailed campaign settings (budget, keywords, placements) and stores them on existing campaign records.
+- `php artisan shopee:ads-sync-daily-performance [--start=] [--end=]`: fetches shop-level CPC ads daily performance and stores it in `shopee_ads_daily_performance`.
 - Authorization callback endpoint: `GET /shopee/callback` captures `code` + `shop_id`/`main_account_id`, exchanges for tokens, and stores them in the `shopee_tokens` table.
 
 ### Internal API stubs
@@ -55,8 +57,8 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
 - `/admin/shopee/diagnostics`: internal-only page to generate auth links, inspect shop info/order list responses, and trigger the CLI-powered order synchronization without leaving the browser. The sync form mirrors the CLI options and streams the artisan output for quick verification. TODO: secure with authentication before external rollout.
 
 - `/admin/orders`: admin orders dashboard consuming the internal API (filters by status/date, paginated list, inline detail).
-- `/admin/ads`: ads credit dashboard showing the latest balance snapshot history with a manual sync button.
-  - Campaign list and manual sync are now available; future releases will include performance metrics per campaign.
+- `/admin/ads`: ads credit dashboard showing balance history, campaign list, daily performance table, and manual sync actions (balance, list, settings, performance).
+  - Campaign details (name, status, bidding, budget, schedule) populate after syncing settings; performance charts remain TODO.
 - Diagnostics auto-refreshes the stored Shopee token before calling APIs; re-authorize only when refresh fails.
 - Time range pickers default to the last 14 days and accept calendar input (converted to Unix timestamps behind the scenes).
 ## Data persistence (MVP)

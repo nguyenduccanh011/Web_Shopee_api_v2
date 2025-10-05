@@ -123,6 +123,70 @@ class ShopeeClient
         return $response->json();
     }
 
+    public function getProductLevelCampaignSettingInfo(
+        string $accessToken,
+        int $shopId,
+        array $campaignIdList,
+        array $infoTypeList
+    ): array {
+        if (empty($campaignIdList) || empty($infoTypeList)) {
+            return [];
+        }
+
+        $timestamp = time();
+        $path = '/api/v2/ads/get_product_level_campaign_setting_info';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'campaign_id_list' => implode(',', $campaignIdList),
+                'info_type_list' => implode(',', $infoTypeList),
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getAllCpcAdsDailyPerformance(
+        string $accessToken,
+        int $shopId,
+        string $startDate,
+        string $endDate
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/ads/get_all_cpc_ads_daily_performance';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 60))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+
+
     public function getAdsTotalBalance(
         string $accessToken,
         int $shopId
