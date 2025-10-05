@@ -1,11 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Escrow Payouts Dashboard</title>
-    <style>
-        :root {
+@extends('layouts.admin')
+
+@section('title', 'Escrow Payouts Dashboard')
+
+@push('styles')
+<style>
+:root {
             color-scheme: light dark;
             font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
@@ -30,16 +29,31 @@
         .metric-card span { font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
         .metric-card strong { font-size: 18px; color: #111827; }
         .subtle-text { font-size: 12px; color: #6b7280; }
-    </style>
-</head>
-<body>
-    <div class="page">
+</style>
+@endpush
+
+@section('content')
+<div class="page">
         <h1>Shopee Escrow Payouts</h1>
+        <div class="card">
+            <h2>Shop selector</h2>
+            <form method="POST" action="{{ route('admin.shopee.shops.switch') }}" style="display:flex; gap:12px; align-items:center;">
+                @csrf
+                <select name="shop_id" style="width:auto;">
+                    @foreach($shops as $shop)
+                        <option value="{{ $shop->shop_id }}" {{ $activeShopId === $shop->shop_id ? 'selected' : '' }}>{{ $shop->name ?? ('Shop ' . $shop->shop_id) }} ({{ $shop->shop_id }})</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="primary" style="width:auto;">Set active shop</button>
+            </form>
+        </div>
+
         <div class="card">
             <h2>Filters</h2>
             <div class="alert" id="error-alert"></div>
             <div class="loading" id="loading-indicator">Loading payouts...</div>
             <form id="filter-form" class="filters">
+                <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                 <div>
                     <label for="from">From</label>
                     <input type="date" id="from" name="from" value="{{ $defaultFrom }}">
@@ -111,9 +125,16 @@
             </table>
         </div>
     </div>
+@endsection
 
-    <script>
-        const payoutsApi = "{{ $apiBaseUrl }}";
+@push('scripts')
+<script>
+const payoutsApi = "{{ $apiBaseUrl }}";
+        const activeShopId = {{ $activeShopId ?? "null" }};
+        const shopField = document.querySelector("input[name='shop_id']");
+        if (shopField && activeShopId !== null) {
+            shopField.value = activeShopId;
+        }
         const filterForm = document.getElementById('filter-form');
         const resetBtn = document.getElementById('reset-btn');
         const errorAlert = document.getElementById('error-alert');
@@ -133,6 +154,11 @@
                     params.append(key, value);
                 }
             });
+            if (shopField && shopField.value !== '') {
+                params.set('shop_id', shopField.value);
+            } else if (activeShopId !== null) {
+                params.set('shop_id', activeShopId);
+            }
             return params;
         }
 
@@ -251,6 +277,9 @@
 
         resetBtn.addEventListener('click', () => {
             filterForm.reset();
+            if (shopField && activeShopId !== null) {
+                shopField.value = activeShopId;
+            }
             document.getElementById('from').value = '{{ $defaultFrom }}';
             document.getElementById('to').value = '{{ $defaultTo }}';
             document.getElementById('page_size').value = '40';
@@ -260,6 +289,5 @@
         document.addEventListener('DOMContentLoaded', () => {
             fetchPayouts();
         });
-    </script>
-</body>
-</html>
+</script>
+@endpush

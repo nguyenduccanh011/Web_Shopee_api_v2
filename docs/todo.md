@@ -12,6 +12,7 @@
 
 ## Completed
 - Defined internal order API (list + detail endpoints) using stored DB data; support status/date filters and documented payload schema.
+- Delivered multi-shop onboarding: admin shops page can launch the Shopee authorization flow, stores tokens per shop, and allows switching the active shop across dashboards.
 - Built admin orders dashboard (table + filters) consuming internal API; added inline detail view.
 - Added `/api/escrow/payouts` endpoint for payout list + daily summary.
 - Added admin settlement dashboard at `/admin/escrow` consuming `/api/escrow/payouts`.

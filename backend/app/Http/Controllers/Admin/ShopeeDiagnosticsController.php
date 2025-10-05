@@ -6,6 +6,8 @@ use App\Enums\ShopeeOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ShopeeToken;
 use App\Services\Shopee\ShopeeClient;
+use App\Services\Shopee\ShopeeShopContext;
+use App\Services\Shopee\ShopeeShopManager;
 use App\Services\Shopee\ShopeeTokenManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -21,12 +23,24 @@ class ShopeeDiagnosticsController extends Controller
     public function __construct(
         private readonly ShopeeClient $client,
         private readonly ShopeeTokenManager $tokenManager,
+        private readonly ShopeeShopManager $shopManager,
+        private readonly ShopeeShopContext $shopContext,
     ) {
     }
 
     public function index(Request $request): View|RedirectResponse
     {
-        $latestToken = $this->tokenManager->getLatestToken();
+        $requestedShopId = $request->input('shop_id');
+        $selectedShopId = $requestedShopId !== null && $requestedShopId !== ''
+            ? (int) $requestedShopId
+            : $this->shopContext->getActiveShopId();
+
+        $latestToken = $this->tokenManager->getLatestToken($selectedShopId);
+
+        if (! $latestToken instanceof ShopeeToken && $selectedShopId === null) {
+            $latestToken = $this->tokenManager->getLatestToken();
+        }
+
         $this->activeToken = $latestToken;
         $action = $request->input('action');
         $result = null;
@@ -36,6 +50,10 @@ class ShopeeDiagnosticsController extends Controller
             try {
                 $latestToken = $this->ensureFreshToken($latestToken);
                 $this->activeToken = $latestToken;
+                $selectedShopId = $latestToken->shop_id ?? $selectedShopId;
+                if ($latestToken->shop_id !== null) {
+                    $this->shopContext->setActiveShopId($latestToken->shop_id);
+                }
             } catch (Throwable $exception) {
                 $error = $exception->getMessage();
             }
@@ -43,7 +61,7 @@ class ShopeeDiagnosticsController extends Controller
 
         if ($request->isMethod('post') && $error === null) {
             try {
-                $result = $this->handleAction($request, $action, $latestToken);
+                $result = $this->handleAction($request, $action, $latestToken, $selectedShopId);
             } catch (Throwable $exception) {
                 $error = $exception->getMessage();
             }
@@ -53,7 +71,13 @@ class ShopeeDiagnosticsController extends Controller
 
         if ($this->activeToken instanceof ShopeeToken) {
             $latestToken = $this->activeToken;
+            $selectedShopId = $latestToken->shop_id ?? $selectedShopId;
+            if ($latestToken->shop_id !== null) {
+                $this->shopContext->setActiveShopId($latestToken->shop_id);
+            }
         }
+
+        $shops = $this->shopManager->listShops();
 
         return view('shopee.diagnostics', [
             'latestToken' => $latestToken,
@@ -63,10 +87,12 @@ class ShopeeDiagnosticsController extends Controller
             'inputs' => $inputs,
             'redirectUrl' => config('shopee.redirect_url'),
             'orderStatuses' => ShopeeOrderStatus::cases(),
+            'shops' => $shops,
+            'activeShopId' => $selectedShopId,
         ]);
     }
 
-    private function handleAction(Request $request, ?string $action, ?ShopeeToken $token): array
+    private function handleAction(Request $request, ?string $action, ?ShopeeToken $token, ?int $shopId): array
     {
         return match ($action) {
             'generate-auth-link' => [
@@ -74,8 +100,10 @@ class ShopeeDiagnosticsController extends Controller
                     $request->input('redirect_url', (string) config('shopee.redirect_url'))
                 ),
             ],
-            'shop-info' => $this->assertTokenPresent($token, fn (ShopeeToken $validToken) => $this->client->getShopInfo($validToken->access_token, $validToken->shop_id)),
-            'order-list' => $this->assertTokenPresent($token, function (ShopeeToken $validToken) use ($request) {
+            'shop-info' => $this->assertTokenPresent($token, $shopId, fn (ShopeeToken $validToken) =>
+                $this->client->getShopInfo($validToken->access_token, $validToken->shop_id)
+            ),
+            'order-list' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request) {
                 $timeRangeField = $request->input('time_range_field', 'update_time');
                 $timeFrom = $this->resolveTimeInput($request->input('time_from'), $this->defaultFrom(), false);
                 $timeTo = $this->resolveTimeInput($request->input('time_to'), $this->defaultTo(), true);
@@ -99,8 +127,8 @@ class ShopeeDiagnosticsController extends Controller
                     $logisticsChannel,
                 );
             }),
-            'sync-orders' => $this->assertTokenPresent($token, function (ShopeeToken $validToken) use ($request) {
-                $options = $this->buildOrderSyncOptions($request);
+            'sync-orders' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request, $shopId) {
+                $options = $this->buildOrderSyncOptions($request, $shopId ?? $validToken->shop_id);
                 $options['--from'] = (string) $this->resolveTimeInput($request->input('sync_time_from'), $this->defaultFrom(), false);
                 $options['--to'] = (string) $this->resolveTimeInput($request->input('sync_time_to'), $this->defaultTo(), true);
 
@@ -119,21 +147,26 @@ class ShopeeDiagnosticsController extends Controller
         };
     }
 
-    private function assertTokenPresent(?ShopeeToken $token, callable $callback): array
+    private function assertTokenPresent(?ShopeeToken $token, ?int $shopId, callable $callback): array
     {
         if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
+            $token = $this->tokenManager->getLatestToken($shopId);
+        }
+
+        if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
             return [
-                'error' => 'Missing access token or shop ID. Complete the authorization flow first.',
+                'message' => 'Shopee token missing or incomplete. Authorize the integration first.',
             ];
         }
 
-        $this->activeToken = $token;
+        $this->shopContext->setActiveShopId($token->shop_id);
 
         $response = $callback($token);
 
         if (($response['error'] ?? null) === 'error_auth') {
             $token = $this->tokenManager->refresh($token);
             $this->activeToken = $token;
+            $this->shopContext->setActiveShopId($token->shop_id);
             $response = $callback($token);
         }
 
@@ -149,13 +182,17 @@ class ShopeeDiagnosticsController extends Controller
         return array_filter(array_map('trim', explode(',', $fields)));
     }
 
-    private function buildOrderSyncOptions(Request $request): array
+    private function buildOrderSyncOptions(Request $request, ?int $shopId): array
     {
         $options = [
             '--range-field' => $request->input('sync_time_range_field', 'update_time'),
             '--page-size' => $request->input('sync_page_size', 20),
             '--detail-batch-size' => $request->input('sync_detail_batch_size', 50),
         ];
+
+        if ($shopId !== null) {
+            $options['--shop-id'] = $shopId;
+        }
 
         if ($request->boolean('sync_request_order_status_pending')) {
             $options['--request-pending'] = true;

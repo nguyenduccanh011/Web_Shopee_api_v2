@@ -1,7 +1,10 @@
-﻿# Documentation Changelog
+# Documentation Changelog
 
 ## 2025-10-05
 - Added admin settlement dashboard (`/admin/escrow`) consuming the new payout API.
+- Added admin shops onboarding button that redirects to the Shopee authorization flow and recorded multi-shop support in `docs/todo.md`.
+- Unified admin layout with Shopee-style sidebar and global shop switcher in top bar.
+- Shopee authorization callback now redirects back to `/admin/shops` for browser flows while keeping JSON support.
 - Added `/api/escrow/payouts` internal API exposing Shopee payout list + daily summary (leverages get_escrow_list).
 - Implemented Shopee client/service support for `/api/v2/payment/get_escrow_list` with token refresh + pagination.
 - Reworked Shopee API catalog with status table, tagged endpoints by coverage, and documented `/api/v2/payment/get_escrow_detail` finance fields.
@@ -39,6 +42,7 @@
 - Added internal diagnostics UI at `/admin/shopee/diagnostics` for quick connectivity checks (pending auth hardening).
 - Updated workflow to require documenting verification steps and usage guidance after each feature.
 - Stored authorization code alongside tokens (migration + diagnostics display) to support API flows needing original code.
+
 
 
 

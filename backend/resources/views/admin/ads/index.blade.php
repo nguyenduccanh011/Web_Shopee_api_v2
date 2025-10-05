@@ -1,12 +1,11 @@
 @php use Carbon\CarbonImmutable; @endphp
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shopee Ads Dashboard</title>
-    <style>
-        :root {
+@extends('layouts.admin')
+
+@section('title', 'Shopee Ads Dashboard')
+
+@push('styles')
+<style>
+:root {
             color-scheme: light dark;
             font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
@@ -18,7 +17,7 @@
         .metric-card { background: #f3f4f6; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
         .metric-card span { font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
         .metric-card strong { font-size: 20px; color: #111827; }
-        .actions { display: flex; justify-content: flex-start; gap: 12px; }
+        .actions { display: flex; justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
         .actions form { display: flex; gap: 12px; align-items: center; }
         .actions form label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #4b5563; }
         .actions form input[type="text"], .actions form input[type="date"] {
@@ -43,10 +42,11 @@
         .status-banner.success { background: #dcfce7; color: #166534; }
         .status-banner.error { background: #fee2e2; color: #991b1b; }
         .empty { font-size: 14px; color: #6b7280; }
-    </style>
-</head>
-<body>
-    <div class="page">
+</style>
+@endpush
+
+@section('content')
+<div class="page">
         <h1>Shopee Ads Dashboard</h1>
 
         @if($status)
@@ -54,6 +54,22 @@
                 {{ $status['message'] }}
             </div>
         @endif
+
+        <div class="card">
+            <h2>Shop selector</h2>
+            <form method="POST" action="{{ route('admin.shopee.shops.switch') }}" class="actions">
+                @csrf
+                <select name="shop_id">
+                    @foreach($shops as $shop)
+                        <option value="{{ $shop->shop_id }}" {{ $activeShopId === $shop->shop_id ? 'selected' : '' }}>
+                            {{ $shop->name ?? 'Shop ' . $shop->shop_id }} ({{ $shop->shop_id }})
+                        </option>
+                    @endforeach
+                </select>
+                <button type="submit">Set active shop</button>
+            </form>
+            <p style="font-size:12px; color:#6b7280; margin-top:8px;">Authorize a new shop via Diagnostics &gt; Generate auth link. Once completed, the shop will appear here.</p>
+        </div>
 
         <div class="card">
             <h2>Latest snapshot</h2>
@@ -84,6 +100,7 @@
             <div class="actions">
                 <form method="POST" action="{{ route('admin.ads.sync') }}">
                     @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                     <button type="submit">Sync balance now</button>
                 </form>
             </div>
@@ -128,6 +145,7 @@
             <div class="actions">
                 <form method="POST" action="{{ route('admin.ads.sync') }}">
                     @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                     <input type="hidden" name="target" value="campaigns">
                     <label>
                         <span>Ad type</span>
@@ -142,6 +160,7 @@
                 </form>
                 <form method="POST" action="{{ route('admin.ads.sync') }}">
                     @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                     <input type="hidden" name="target" value="campaign-settings">
                     <label>
                         <span>Campaign IDs</span>
@@ -201,6 +220,7 @@
             <div class="actions">
                 <form method="POST" action="{{ route('admin.ads.sync') }}">
                     @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                     <input type="hidden" name="target" value="daily-performance">
                     <label>
                         <span>Start date</span>
@@ -249,5 +269,4 @@
             @endif
         </div>
     </div>
-</body>
-</html>
+@endsection

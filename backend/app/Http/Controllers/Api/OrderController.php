@@ -23,12 +23,14 @@ class OrderController extends Controller
             $request->query('from'),
             $request->query('to')
         );
+        $shopId = $request->query('shop_id');
 
         $perPage = (int) $request->query('per_page', 20);
         $perPage = max(1, min(100, $perPage));
 
         $ordersQuery = ShopeeOrder::query()
             ->when($status, fn (Builder $query) => $query->where('order_status', $status))
+            ->when($shopId !== null && $shopId !== '', fn (Builder $query) => $query->where('shop_id', (int) $shopId))
             ->whereBetween(
                 DB::raw('COALESCE(updated_at_remote, placed_at, created_at)'),
                 [$from->toDateTimeString(), $to->toDateTimeString()]
@@ -57,6 +59,7 @@ class OrderController extends Controller
                 'status' => $status,
                 'from' => $from->toAtomString(),
                 'to' => $to->toAtomString(),
+                'shop_id' => $shopId,
             ],
         ]);
     }

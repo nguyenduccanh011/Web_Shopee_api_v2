@@ -27,9 +27,11 @@ class EscrowPayoutController extends Controller
         }
 
         $pageSize = $this->normalizePageSize($request->query('page_size')); // no pagination but allow size limit
+        $shopId = $request->query('shop_id');
+        $normalizedShopId = $shopId !== null && $shopId !== '' ? (int) $shopId : null;
 
         try {
-            $result = $escrowService->listEscrow($from->timestamp, $to->timestamp, $pageSize);
+            $result = $escrowService->listEscrow($from->timestamp, $to->timestamp, $pageSize, $normalizedShopId);
         } catch (RuntimeException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
@@ -56,7 +58,7 @@ class EscrowPayoutController extends Controller
             'data' => $entries,
             'summary' => array_values($summary),
             'meta' => [
-                'shop_id' => $result['shop_id'] ?? null,
+                'shop_id' => $result['shop_id'] ?? $normalizedShopId,
                 'from' => $from->toAtomString(),
                 'to' => $to->toAtomString(),
                 'entry_count' => count($entries),
@@ -140,3 +142,6 @@ class EscrowPayoutController extends Controller
         return CarbonImmutable::createFromTimestamp($timestamp)->toAtomString();
     }
 }
+
+
+

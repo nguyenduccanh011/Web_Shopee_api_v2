@@ -3,19 +3,28 @@
 namespace App\Services\Shopee;
 
 use App\Models\ShopeeToken;
+use App\Services\Shopee\ShopeeShopManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use RuntimeException;
 
 class ShopeeTokenManager
 {
-    public function __construct(private readonly ShopeeClient $client)
-    {
+    public function __construct(
+        private readonly ShopeeClient $client,
+        private readonly ShopeeShopManager $shopManager
+    ) {
     }
 
-    public function getLatestToken(): ?ShopeeToken
+    public function getLatestToken(?int $shopId = null): ?ShopeeToken
     {
-        return ShopeeToken::query()->latest('updated_at')->first();
+        $query = ShopeeToken::query();
+
+        if ($shopId !== null) {
+            $query->where('shop_id', $shopId);
+        }
+
+        return $query->latest('updated_at')->first();
     }
 
     public function storeFromExchangeResponse(
@@ -39,13 +48,22 @@ class ShopeeTokenManager
             ]
         );
 
-        return ShopeeToken::query()->updateOrCreate(
+        $token = ShopeeToken::query()->updateOrCreate(
             [
                 'shop_id' => $resolvedShopId,
                 'main_account_id' => $resolvedMainAccountId,
             ],
             $attributes
         );
+
+        if ($resolvedShopId !== null) {
+            $this->shopManager->ensureShop($resolvedShopId, [
+                'main_account_id' => $resolvedMainAccountId,
+                'last_authorized_at' => CarbonImmutable::now(),
+            ]);
+        }
+
+        return $token;
     }
 
     public function refresh(ShopeeToken $token): ShopeeToken

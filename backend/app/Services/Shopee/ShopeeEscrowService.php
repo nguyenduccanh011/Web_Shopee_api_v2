@@ -5,22 +5,22 @@ namespace App\Services\Shopee;
 use App\Models\ShopeeToken;
 use Carbon\CarbonImmutable;
 use RuntimeException;
+use App\Services\Shopee\ShopeeShopContext;
+use App\Services\Shopee\ShopeeShopManager;
 
 class ShopeeEscrowService
 {
     public function __construct(
         private readonly ShopeeClient $client,
         private readonly ShopeeTokenManager $tokenManager,
+        private readonly ShopeeShopContext $shopContext,
+        private readonly ShopeeShopManager $shopManager,
     ) {
     }
 
-    public function fetch(string $orderSn): array
+    public function fetch(string $orderSn, ?int $shopId = null): array
     {
-        $token = $this->tokenManager->getLatestToken();
-
-        if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
-            throw new RuntimeException('Shopee access token is missing. Authorize the integration and try again.');
-        }
+        $token = $this->resolveActiveToken($shopId);
 
         $token = $this->ensureFreshToken($token);
 
@@ -31,20 +31,18 @@ class ShopeeEscrowService
             $response = $this->client->getEscrowDetail($token->access_token, $token->shop_id, $orderSn);
         }
 
+        $this->shopManager->touchLastSync($token->shop_id);
+
         return $response;
     }
 
-    public function listEscrow(int $releaseTimeFrom, int $releaseTimeTo, int $pageSize = 40): array
+    public function listEscrow(int $releaseTimeFrom, int $releaseTimeTo, int $pageSize = 40, ?int $shopId = null): array
     {
         if ($releaseTimeFrom > $releaseTimeTo) {
             throw new RuntimeException('`release_time_from` must be less than or equal to `release_time_to`.');
         }
 
-        $token = $this->tokenManager->getLatestToken();
-
-        if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
-            throw new RuntimeException('Shopee access token is missing. Authorize the integration and try again.');
-        }
+        $token = $this->resolveActiveToken($shopId);
 
         $token = $this->ensureFreshToken($token);
 
@@ -101,6 +99,8 @@ class ShopeeEscrowService
             }
         }
 
+        $this->shopManager->touchLastSync($token->shop_id);
+
         return [
             'shop_id' => $token->shop_id,
             'entries' => $entries,
@@ -126,6 +126,22 @@ class ShopeeEscrowService
         ) {
             $token = $this->tokenManager->refresh($token);
         }
+
+        return $token;
+    }
+
+    private function resolveActiveToken(?int $shopId = null): ShopeeToken
+    {
+        $token = $this->tokenManager->getLatestToken($shopId);
+
+        if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
+            throw new RuntimeException('Shopee access token is missing. Authorize the integration and try again.');
+        }
+
+        $this->shopContext->setActiveShopId($token->shop_id);
+        $this->shopManager->ensureShop($token->shop_id, [
+            'main_account_id' => $token->main_account_id,
+        ]);
 
         return $token;
     }

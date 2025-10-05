@@ -9,6 +9,8 @@ use App\Models\ShopeeToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use App\Services\Shopee\ShopeeShopManager;
+use App\Services\Shopee\ShopeeShopContext;
 use RuntimeException;
 
 class ShopeeAdsService
@@ -16,12 +18,14 @@ class ShopeeAdsService
     public function __construct(
         private readonly ShopeeClient $client,
         private readonly ShopeeTokenManager $tokenManager,
+        private readonly ShopeeShopManager $shopManager,
+        private readonly ShopeeShopContext $shopContext,
     ) {
     }
 
-    public function syncBalance(): ShopeeAdsBalance
+    public function syncBalance(?int $shopId = null): ShopeeAdsBalance
     {
-        $token = $this->resolveActiveToken();
+        $token = $this->resolveActiveToken($shopId);
 
         $response = $this->client->getAdsTotalBalance($token->access_token, $token->shop_id);
 
@@ -40,28 +44,34 @@ class ShopeeAdsService
 
         $payload = $response['response'] ?? [];
 
-        return ShopeeAdsBalance::query()->create([
+        $snapshot = ShopeeAdsBalance::query()->create([
             'shop_id' => $token->shop_id,
             'total_balance' => $this->normalizeAmount(Arr::get($payload, 'total_balance')),
             'data_timestamp' => Arr::get($payload, 'data_timestamp'),
             'fetched_at' => CarbonImmutable::now(),
             'payload' => $payload,
         ]);
+
+        $this->shopManager->touchLastSync($token->shop_id);
+
+        return $snapshot;
     }
 
-    public function getRecentBalances(int $limit = 10)
+    public function getRecentBalances(int $limit = 10, ?int $shopId = null)
     {
+        $shopId = $shopId ?? $this->shopContext->getActiveShopId();
+
         return ShopeeAdsBalance::query()
+            ->when($shopId !== null, fn ($query) => $query->where('shop_id', $shopId))
             ->orderByDesc('fetched_at')
             ->orderByDesc('id')
             ->limit(max(1, $limit))
             ->get();
     }
 
-
-    public function syncCampaigns(?string $adType = null): array
+    public function syncCampaigns(?string $adType = null, ?int $shopId = null): array
     {
-        $token = $this->resolveActiveToken();
+        $token = $this->resolveActiveToken($shopId);
 
         $offset = 0;
         $limit = 500;
@@ -94,11 +104,17 @@ class ShopeeAdsService
 
             $payload = $response['response'] ?? [];
             $campaignList = $payload['campaign_list'] ?? [];
-            $shopId = (int) ($payload['shop_id'] ?? $token->shop_id);
             $region = Arr::get($payload, 'region');
 
             if (empty($campaignList)) {
-                break;
+                if (empty($payload['has_next_page'])) {
+                    break;
+                }
+
+                $offset += $limit;
+                $attemptedRefresh = false;
+
+                continue;
             }
 
             foreach ($campaignList as $campaign) {
@@ -110,7 +126,7 @@ class ShopeeAdsService
 
                 ShopeeAdsCampaign::query()->updateOrCreate(
                     [
-                        'shop_id' => $shopId,
+                        'shop_id' => $token->shop_id,
                         'campaign_id' => $campaignId,
                     ],
                     [
@@ -133,20 +149,27 @@ class ShopeeAdsService
             $attemptedRefresh = false;
         }
 
+        $this->shopManager->touchLastSync($token->shop_id);
+
         return [
             'synced' => $synced,
             'campaign_ids' => array_values(array_unique($campaignIds)),
         ];
     }
 
-    public function syncCampaignSettings(?array $campaignIds = null, array $infoTypeList = ['1', '2', '3', '4']): array
-    {
-        $token = $this->resolveActiveToken();
+    public function syncCampaignSettings(
+        ?array $campaignIds = null,
+        array $infoTypeList = ['1', '2', '3', '4'],
+        ?int $shopId = null
+    ): array {
+        $token = $this->resolveActiveToken($shopId);
 
-        $campaignIds = $campaignIds !== null ? array_values(array_filter($campaignIds)) : ShopeeAdsCampaign::query()
-            ->where('shop_id', $token->shop_id)
-            ->pluck('campaign_id')
-            ->all();
+        $campaignIds = $campaignIds !== null
+            ? array_values(array_filter($campaignIds))
+            : ShopeeAdsCampaign::query()
+                ->where('shop_id', $token->shop_id)
+                ->pluck('campaign_id')
+                ->all();
 
         $campaignIds = array_values(array_unique(array_map('intval', $campaignIds)));
 
@@ -154,12 +177,12 @@ class ShopeeAdsService
             return ['synced' => 0];
         }
 
+        $normalizedInfoTypes = array_values(array_filter($infoTypeList, static fn ($value) => $value !== null && $value !== '')) ?: ['1'];
+
         $synced = 0;
         $attemptedRefresh = false;
-        $normalizedInfoTypes = array_values(array_filter($infoTypeList, static fn ($value) => $value !== null && $value !== '')) ?: ['1'];
-        $chunks = array_chunk($campaignIds, 100);
 
-        foreach ($chunks as $chunk) {
+        foreach (array_chunk($campaignIds, 100) as $chunk) {
             $response = $this->client->getProductLevelCampaignSettingInfo(
                 $token->access_token,
                 $token->shop_id,
@@ -183,8 +206,6 @@ class ShopeeAdsService
 
             $payload = $response['response'] ?? [];
             $campaignList = $payload['campaign_list'] ?? [];
-            $shopId = (int) ($payload['shop_id'] ?? $token->shop_id);
-            $region = Arr::get($payload, 'region');
 
             if (empty($campaignList)) {
                 continue;
@@ -204,13 +225,13 @@ class ShopeeAdsService
                 $duration = Arr::get($common, 'campaign_duration', []);
 
                 $model = ShopeeAdsCampaign::query()->firstOrNew([
-                    'shop_id' => $shopId,
+                    'shop_id' => $token->shop_id,
                     'campaign_id' => $campaignId,
                 ]);
 
                 $model->fill([
                     'ad_type' => Arr::get($campaign, 'ad_type', Arr::get($common, 'ad_type', $model->ad_type)),
-                    'region' => $region ?: $model->region,
+                    'region' => Arr::get($payload, 'region', $model->region),
                     'name' => Arr::get($common, 'ad_name'),
                     'status' => Arr::get($common, 'campaign_status'),
                     'bidding_method' => Arr::get($common, 'bidding_method'),
@@ -239,10 +260,12 @@ class ShopeeAdsService
             $attemptedRefresh = false;
         }
 
+        $this->shopManager->touchLastSync($token->shop_id);
+
         return ['synced' => $synced];
     }
 
-    public function syncDailyPerformance(CarbonImmutable $startDate, CarbonImmutable $endDate): array
+    public function syncDailyPerformance(CarbonImmutable $startDate, CarbonImmutable $endDate, ?int $shopId = null): array
     {
         if ($startDate->greaterThan($endDate)) {
             throw new RuntimeException('Start date must be before or equal to end date.');
@@ -264,7 +287,7 @@ class ShopeeAdsService
             throw new RuntimeException('Start date cannot be earlier than 6 months ago.');
         }
 
-        $token = $this->resolveActiveToken();
+        $token = $this->resolveActiveToken($shopId);
 
         $startString = $this->formatShopeeDate($startDate);
         $endString = $this->formatShopeeDate($endDate);
@@ -338,54 +361,52 @@ class ShopeeAdsService
             $synced++;
         }
 
+        $this->shopManager->touchLastSync($token->shop_id);
+
         return ['synced' => $synced];
     }
 
-    public function getDailyPerformance(int $days = 14): Collection
+    public function getDailyPerformance(int $days = 14, ?int $shopId = null): Collection
     {
         $days = max(1, min(90, $days));
         $from = CarbonImmutable::now()->subDays($days - 1)->startOfDay();
-        $token = $this->tokenManager->getLatestToken();
+        $shopId = $shopId ?? $this->shopContext->getActiveShopId();
 
-        $query = ShopeeAdsDailyPerformance::query()
+        return ShopeeAdsDailyPerformance::query()
+            ->when($shopId !== null, fn ($query) => $query->where('shop_id', $shopId))
             ->orderByDesc('date')
-            ->where('date', '>=', $from->toDateString());
-
-        if ($token instanceof ShopeeToken && $token->shop_id !== null) {
-            $query->where('shop_id', $token->shop_id);
-        }
-
-        return $query->get();
+            ->where('date', '>=', $from->toDateString())
+            ->get();
     }
 
-    public function getCampaigns(int $limit = 50): Collection
+    public function getCampaigns(int $limit = 50, ?int $shopId = null): Collection
     {
+        $shopId = $shopId ?? $this->shopContext->getActiveShopId();
+
         return ShopeeAdsCampaign::query()
+            ->when($shopId !== null, fn ($query) => $query->where('shop_id', $shopId))
             ->orderByDesc('last_synced_at')
             ->orderByDesc('updated_at')
             ->limit(max(1, $limit))
             ->get();
     }
 
-    private function resolveActiveToken(): ShopeeToken
+    private function resolveActiveToken(?int $shopId = null): ShopeeToken
     {
-        $token = $this->tokenManager->getLatestToken();
+        $token = $this->tokenManager->getLatestToken($shopId);
 
         if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
-            throw new RuntimeException('Shopee access token is missing. Authorize the integration and try again.');
+            $token = $this->tokenManager->getLatestToken();
         }
 
-        return $this->ensureFreshToken($token);
-    }
-
-    private function ensureFreshToken(ShopeeToken $token): ShopeeToken
-    {
-        if (
-            $token->isAccessTokenExpired()
-            || $token->willAccessTokenExpireWithin(CarbonImmutable::now()->addMinutes(5))
-        ) {
-            $token = $this->tokenManager->refresh($token);
+        if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
+            throw new RuntimeException('Shopee access token is missing. Authorize at least one shop and try again.');
         }
+
+        $this->shopContext->setActiveShopId($token->shop_id);
+        $this->shopManager->ensureShop($token->shop_id, [
+            'main_account_id' => $token->main_account_id,
+        ]);
 
         return $token;
     }
@@ -465,5 +486,4 @@ class ShopeeAdsService
 
         return CarbonImmutable::createFromTimestamp($intValue);
     }
-
 }

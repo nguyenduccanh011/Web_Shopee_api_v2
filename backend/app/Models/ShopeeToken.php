@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use App\Models\ShopeeShop;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -49,5 +51,10 @@ class ShopeeToken extends Model
         }
 
         return $expiresAt->lessThanOrEqualTo($threshold);
+    }
+
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(ShopeeShop::class, 'shop_id', 'shop_id');
     }
 }

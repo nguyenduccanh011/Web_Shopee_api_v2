@@ -1,11 +1,10 @@
-﻿<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Orders Dashboard</title>
-    <style>
-        :root {
+@extends('layouts.admin')
+
+@section('title', 'Shopee Orders Dashboard')
+
+@push('styles')
+<style>
+:root {
             color-scheme: light dark;
             font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
@@ -43,16 +42,33 @@
         .metric-card span { font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
         .metric-card strong { font-size: 16px; color: #111827; }
         .subtle-text { font-size: 12px; color: #6b7280; margin-bottom: 12px; }
-    </style>
-</head>
-<body>
-    <div class="page">
+</style>
+@endpush
+
+@section('content')
+<div class="page">
         <h1>Shopee Orders Dashboard</h1>
+        <div class="card">
+            <h2>Shop selector</h2>
+            <form method="POST" action="{{ route('admin.shopee.shops.switch') }}" style="display:flex; gap:12px; align-items:center;">
+                @csrf
+                <select name="shop_id" style="width:auto;">
+                    @foreach($shops as $shop)
+                        <option value="{{ $shop->shop_id }}" {{ $activeShopId === $shop->shop_id ? "selected" : "" }}>
+                            {{ $shop->name ?? ('Shop '. $shop->shop_id) }} ({{ $shop->shop_id }})
+                        </option>
+                    @endforeach
+                </select>
+                <button type="submit" class="primary" style="width:auto;">Set active shop</button>
+            </form>
+        </div>
+
         <div class="card">
             <h2>Filters</h2>
             <div class="alert" id="error-alert"></div>
             <div class="loading" id="loading-indicator">Loading orders...</div>
             <form id="order-filters" class="filters">
+                <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                 <div>
                     <label for="status">Status</label>
                     <select id="status" name="status">
@@ -130,9 +146,17 @@
             </div>
         </div>
     </div>
+@endsection
 
-    <script>
-        const ordersApi = "{{ $apiBaseUrl }}";
+@push('scripts')
+<script>
+const ordersApi = "{{ $apiBaseUrl }}";
+        const activeShopId = {{ $activeShopId ?? "null" }};
+        const shopField = document.querySelector("input[name='shop_id']");
+
+        if (shopField && activeShopId !== null) {
+            shopField.value = activeShopId;
+        }
         const filtersForm = document.getElementById('order-filters');
         const ordersBody = document.getElementById('orders-body');
         const resultSummary = document.getElementById('result-summary');
@@ -171,6 +195,11 @@
                     params.append(key, value);
                 }
             });
+            if (shopField && shopField.value !== '') {
+                params.set('shop_id', shopField.value);
+            } else if (activeShopId !== null) {
+                params.set('shop_id', activeShopId);
+            }
             params.set('page', page);
             return params;
         }
@@ -346,9 +375,8 @@
             setEscrowLoading(orderSn);
 
             try {
-                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}/escrow`, {
-                    headers: { Accept: 'application/json' }
-                });
+                const escrowShopParam = (shopField && shopField.value !== '') ? `?shop_id=${encodeURIComponent(shopField.value)}` : (activeShopId !== null ? `?shop_id=${activeShopId}` : '');
+                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}/escrow${escrowShopParam}`, { headers: { Accept: 'application/json' } });
 
                 if (!response.ok) {
                     let errorMessage = 'Unable to load escrow detail (' + response.status + ')';
@@ -378,9 +406,8 @@
             detailTarget.textContent = 'Loading detail...';
 
             try {
-                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}?include=payload`, {
-                    headers: { Accept: 'application/json' }
-                });
+                const detailShopParam = (shopField && shopField.value !== '') ? `&shop_id=${encodeURIComponent(shopField.value)}` : (activeShopId !== null ? `&shop_id=${activeShopId}` : '');
+                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}?include=payload${detailShopParam}`, { headers: { Accept: 'application/json' } });
 
                 if (!response.ok) {
                     throw new Error(`Unable to load detail (${response.status})`);
@@ -415,6 +442,9 @@
 
         resetFilters.addEventListener('click', () => {
             filtersForm.reset();
+            if (shopField && activeShopId !== null) {
+                shopField.value = activeShopId;
+            }
             document.getElementById('from').value = '{{ $defaultFrom }}';
             document.getElementById('to').value = '{{ $defaultTo }}';
             document.getElementById('status').value = '';
@@ -455,11 +485,5 @@
             document.querySelectorAll('#orders-body tr').forEach(tr => tr.classList.remove('selected'));
             row.classList.add('selected');
         }
-    </script>
-</body>
-</html>
-
-
-
-
-
+</script>
+@endpush

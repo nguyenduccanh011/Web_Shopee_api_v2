@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Shopee\ShopeeAdsService;
+use App\Services\Shopee\ShopeeShopContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -13,19 +14,23 @@ class ShopeeSyncAdsDailyPerformance extends Command
 {
     protected $signature = 'shopee:ads-sync-daily-performance
         {--start= : Start date (YYYY-MM-DD), defaults to 14 days ago}
-        {--end= : End date (YYYY-MM-DD), defaults to yesterday}';
+        {--end= : End date (YYYY-MM-DD), defaults to yesterday}
+        {--shop-id= : Shopee shop ID (defaults to active shop)}';
 
     protected $description = 'Fetch Shopee CPC ads daily performance and persist it.';
 
-    public function handle(ShopeeAdsService $adsService): int
+    public function handle(ShopeeAdsService $adsService, ShopeeShopContext $shopContext): int
     {
+        $shopIdOption = $this->option('shop-id');
+        $shopId = $shopIdOption !== null && $shopIdOption !== '' ? (int) $shopIdOption : $shopContext->getActiveShopId();
+
         try {
             $range = $this->resolveRange(
                 $this->option('start'),
                 $this->option('end')
             );
 
-            $result = $adsService->syncDailyPerformance($range['start'], $range['end']);
+            $result = $adsService->syncDailyPerformance($range['start'], $range['end'], $shopId);
         } catch (Throwable $exception) {
             $this->error('Failed to sync daily performance: ' . $exception->getMessage());
 
@@ -33,11 +38,16 @@ class ShopeeSyncAdsDailyPerformance extends Command
         }
 
         $this->info(sprintf(
-            'Synced %d daily performance row(s) between %s and %s.',
+            'Synced %d daily performance row(s) between %s and %s for shop %s.',
             $result['synced'],
             $range['start']->toDateString(),
-            $range['end']->toDateString()
+            $range['end']->toDateString(),
+            $shopId ?? 'n/a'
         ));
+
+        if ($shopId !== null) {
+            $shopContext->setActiveShopId($shopId);
+        }
 
         return self::SUCCESS;
     }

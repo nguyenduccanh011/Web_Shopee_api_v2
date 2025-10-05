@@ -7,6 +7,7 @@ use App\Models\ShopeeToken;
 use App\Services\Shopee\ShopeeClient;
 use App\Services\Shopee\ShopeeOrderPersister;
 use App\Services\Shopee\ShopeeTokenManager;
+use App\Services\Shopee\ShopeeShopContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
@@ -26,19 +27,24 @@ class ShopeeFetchOrders extends Command
         {--optional-fields= : Comma-separated optional fields for order list response}
         {--logistics-channel= : Logistics channel ID filter (BR only)}
         {--detail-fields= : Comma-separated optional fields for order detail response}
-        {--detail-batch-size=50 : Number of orders to request per detail call (1-50)}';
+        {--detail-batch-size=50 : Number of orders to request per detail call (1-50)}
+        {--shop-id= : Shopee shop ID to sync (defaults to active shop)}';
 
     protected $description = 'Fetch Shopee orders using stored access token, persist them, and dump summary to console.';
 
     public function handle(
         ShopeeTokenManager $tokenManager,
         ShopeeClient $client,
-        ShopeeOrderPersister $orderPersister
+        ShopeeOrderPersister $orderPersister,
+        ShopeeShopContext $shopContext
     ): int {
-        $token = $tokenManager->getLatestToken();
+        $shopIdOption = $this->option('shop-id');
+        $shopId = $shopIdOption !== null && $shopIdOption !== '' ? (int) $shopIdOption : $shopContext->getActiveShopId();
+
+        $token = $tokenManager->getLatestToken($shopId);
 
         if (! $token instanceof ShopeeToken || empty($token->access_token)) {
-            $this->error('No Shopee token found. Complete the authorization flow first.');
+            $this->error('No Shopee token found for the selected shop. Complete the authorization flow first.');
 
             return self::FAILURE;
         }
@@ -48,13 +54,15 @@ class ShopeeFetchOrders extends Command
             $token = $tokenManager->refresh($token);
         }
 
-        $shopId = $token->shop_id ?? (int) config('shopee.shop_id');
+        $shopId = $token->shop_id ?? $shopId;
 
         if (! $shopId) {
             $this->error('Unable to resolve shop ID from token or configuration.');
 
             return self::FAILURE;
         }
+
+        $shopContext->setActiveShopId($shopId);
 
         $timeFrom = $this->resolveTimestampOption('from', CarbonImmutable::now()->subDay()->startOfDay());
         $timeTo = $this->resolveTimestampOption('to', CarbonImmutable::now());

@@ -3,7 +3,11 @@
 namespace App\Providers;
 
 use App\Services\Shopee\ShopeeClient;
+use App\Services\Shopee\ShopeeShopContext;
+use App\Services\Shopee\ShopeeShopManager;
 use App\Services\Shopee\ShopeeSignature;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -33,6 +37,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        View::composer('layouts.admin', function ($view) {
+            /** @var ShopeeShopManager $shopManager */
+            $shopManager = App::make(ShopeeShopManager::class);
+            /** @var ShopeeShopContext $shopContext */
+            $shopContext = App::make(ShopeeShopContext::class);
+
+            $shops = $shopManager->listShops();
+
+            $view->with('layoutShops', $shops);
+            $view->with('layoutActiveShopId', $shopContext->getActiveShopId());
+        });
     }
 }

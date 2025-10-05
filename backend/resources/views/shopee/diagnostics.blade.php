@@ -1,11 +1,10 @@
-﻿<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shopee Diagnostics</title>
-    <style>
-        body { font-family: Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 0; }
+@extends('layouts.admin')
+
+@section('title', 'Shopee Diagnostics')
+
+@push('styles')
+<style>
+body { font-family: Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 0; }
         .container { max-width: 960px; margin: 0 auto; padding: 24px; }
         h1 { margin-bottom: 16px; }
         .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
@@ -27,15 +26,31 @@
         .btn:hover { background: #15803d; }
         small { color: #6b7280; }
         .note { font-size: 13px; color: #4b5563; margin-top: 4px; }
-    </style>
-</head>
-<body>
-    <div class="container">
+</style>
+@endpush
+
+@section('content')
+<div class="container">
         <h1>Shopee API Diagnostics</h1>
+        <div class="card">
+            <h2>Shop selector</h2>
+            <form method="POST" action="{{ route('admin.shopee.shops.switch') }}" class="actions">
+                <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                @csrf
+                <select name="shop_id">
+                    @foreach($shops as $shop)
+                        <option value="{{ $shop->shop_id }}" {{ $activeShopId === $shop->shop_id ? "selected" : "" }}>{{ $shop->name ?? ('Shop '. $shop->shop_id) }} ({{ $shop->shop_id }})</option>
+                    @endforeach
+                </select>
+                <button type="submit">Set active shop</button>
+            </form>
+        </div>
+
         <p class="info">Internal dashboard to verify Shopee connectivity before enabling downstream features. TODO: protect this route with authentication once exposed beyond internal use.</p>
 
         <div class="card">
             <h2>Current Token Snapshot</h2>
+            <p>Active shop: <strong>{{ $activeShopId ?? 'N/A' }}</strong></p>
             @if($latestToken)
                 <p>Shop ID: <strong>{{ $latestToken->shop_id ?? 'N/A' }}</strong></p>
                 <p>Main Account ID: <strong>{{ $latestToken->main_account_id ?? 'N/A' }}</strong></p>
@@ -78,6 +93,7 @@
 
         <div class="card">
             <h2>Generate Authorization Link</h2>
+                <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
             <form method="POST">
                 @csrf
                 <input type="hidden" name="action" value="generate-auth-link">
@@ -91,6 +107,7 @@
         </div>
 
         <div class="card">
+                <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
             <h2>Check Shop Info</h2>
             <form method="POST">
                 @csrf
@@ -99,6 +116,7 @@
             </form>
         </div>
 
+                <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
         <div class="card">
             <h2>Fetch Orders (Raw API)</h2>
             <form method="POST">
@@ -223,5 +241,4 @@
             </form>
         </div>
     </div>
-</body>
-</html>
+@endsection
