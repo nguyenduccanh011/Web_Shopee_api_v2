@@ -303,6 +303,158 @@ class ShopeeClient
         return $response->json();
     }
 
+
+    public function getItemList(
+        string $accessToken,
+        int $shopId,
+        int $offset = 0,
+        int $pageSize = 50,
+        array $itemStatus = ['NORMAL'],
+        ?int $updateTimeFrom = null,
+        ?int $updateTimeTo = null
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/product/get_item_list';
+
+        $normalizedOffset = max(0, $offset);
+        $normalizedPageSize = max(1, min(100, $pageSize));
+
+        $statuses = array_values(array_filter(array_map(
+            static fn ($status) => strtoupper((string) $status),
+            $itemStatus
+        ), static fn ($status) => $status !== ''));
+
+        if (empty($statuses)) {
+            $statuses = ['NORMAL'];
+        }
+
+        $baseQuery = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            array_filter([
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'offset' => $normalizedOffset,
+                'page_size' => $normalizedPageSize,
+                'update_time_from' => $updateTimeFrom,
+                'update_time_to' => $updateTimeTo,
+            ], static fn ($value) => $value !== null)
+        );
+
+        $querySegments = [];
+
+        foreach ($baseQuery as $key => $value) {
+            $querySegments[] = sprintf('%s=%s', rawurlencode((string) $key), rawurlencode((string) $value));
+        }
+
+        foreach ($statuses as $status) {
+            $querySegments[] = 'item_status=' . rawurlencode($status);
+        }
+
+        $url = $this->host() . $path . '?' . implode('&', $querySegments);
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($url);
+
+        return $response->json();
+    }
+
+    public function getItemBaseInfo(
+        string $accessToken,
+        int $shopId,
+        array $itemIds,
+        bool $needTaxInfo = false,
+        bool $needComplaintPolicy = false
+    ): array {
+        if (empty($itemIds)) {
+            return [];
+        }
+
+        $timestamp = time();
+        $path = '/api/v2/product/get_item_base_info';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            array_filter([
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'item_id_list' => $this->buildItemIdList($itemIds),
+                'need_tax_info' => $needTaxInfo ? 'true' : null,
+                'need_complaint_policy' => $needComplaintPolicy ? 'true' : null,
+            ], static fn ($value) => $value !== null)
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getItemExtraInfo(
+        string $accessToken,
+        int $shopId,
+        array $itemIds
+    ): array {
+        if (empty($itemIds)) {
+            return [];
+        }
+
+        $timestamp = time();
+        $path = '/api/v2/product/get_item_extra_info';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'item_id_list' => $this->buildItemIdList($itemIds),
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getModelList(
+        string $accessToken,
+        int $shopId,
+        int|string $itemId
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/product/get_model_list';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'item_id' => (string) $itemId,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
     public function getPackageDetail(
         string $accessToken,
         int $shopId,
@@ -393,6 +545,23 @@ class ShopeeClient
 
         return $response->json();
     }
+
+    private function buildItemIdList(array $itemIds): ?string
+    {
+        $normalized = array_values(array_filter(array_map(
+            static fn ($itemId) => is_numeric($itemId)
+                ? (string) (int) $itemId
+                : trim((string) $itemId),
+            $itemIds
+        ), static fn ($itemId) => $itemId !== ''));
+
+        if (empty($normalized)) {
+            return null;
+        }
+
+        return implode(',', $normalized);
+    }
+
     private function host(): string
     {
         return config('shopee.use_sandbox') ? self::SANDBOX_HOST : self::PRODUCTION_HOST;
@@ -414,6 +583,12 @@ class ShopeeClient
         ];
     }
 }
+
+
+
+
+
+
 
 
 

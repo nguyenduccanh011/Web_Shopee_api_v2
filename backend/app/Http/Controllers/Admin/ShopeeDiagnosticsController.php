@@ -127,23 +127,35 @@ class ShopeeDiagnosticsController extends Controller
                     $logisticsChannel,
                 );
             }),
-            'sync-orders' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request, $shopId) {
-                $options = $this->buildOrderSyncOptions($request, $shopId ?? $validToken->shop_id);
-                $options['--from'] = (string) $this->resolveTimeInput($request->input('sync_time_from'), $this->defaultFrom(), false);
-                $options['--to'] = (string) $this->resolveTimeInput($request->input('sync_time_to'), $this->defaultTo(), true);
+'sync-orders' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request, $shopId) {
+    $options = $this->buildOrderSyncOptions($request, $shopId ?? $validToken->shop_id);
+    $options['--from'] = (string) $this->resolveTimeInput($request->input('sync_time_from'), $this->defaultFrom(), false);
+    $options['--to'] = (string) $this->resolveTimeInput($request->input('sync_time_to'), $this->defaultTo(), true);
 
-                $exitCode = Artisan::call('shopee:fetch-orders', $options);
+    $exitCode = Artisan::call('shopee:fetch-orders', $options);
 
-                return [
-                    'command' => 'shopee:fetch-orders',
-                    'options' => $options,
-                    'exit_code' => $exitCode,
-                    'output' => Artisan::output(),
-                ];
-            }),
-            default => [
-                'message' => 'No action performed. Select an action and submit the form.',
-            ],
+    return [
+        'command' => 'shopee:fetch-orders',
+        'options' => $options,
+        'exit_code' => $exitCode,
+        'output' => Artisan::output(),
+    ];
+}),
+'sync-inventory' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request, $shopId) {
+    $options = $this->buildInventorySyncOptions($request, $shopId ?? $validToken->shop_id);
+
+    $exitCode = Artisan::call('shopee:inventory-sync', $options);
+
+    return [
+        'command' => 'shopee:inventory-sync',
+        'options' => $options,
+        'exit_code' => $exitCode,
+        'output' => Artisan::output(),
+    ];
+}),
+default => [
+    'message' => 'No action performed. Select an action and submit the form.',
+],
         };
     }
 
@@ -181,6 +193,40 @@ class ShopeeDiagnosticsController extends Controller
 
         return array_filter(array_map('trim', explode(',', $fields)));
     }
+
+
+private function buildInventorySyncOptions(Request $request, ?int $shopId): array
+{
+    $options = [
+        '--page-size' => max(1, min(100, (int) ($request->input('inventory_page_size') ?: 50))),
+        '--offset' => max(0, (int) ($request->input('inventory_offset') ?: 0)),
+    ];
+
+    $statuses = trim((string) ($request->input('inventory_statuses') ?: 'NORMAL'));
+    if ($statuses !== '') {
+        $options['--statuses'] = $statuses;
+    }
+
+    $updateFrom = $request->input('inventory_update_from');
+    if ($updateFrom) {
+        $options['--update-from'] = (string) $this->resolveTimeInput($updateFrom, $this->defaultFrom(), false);
+    }
+
+    $updateTo = $request->input('inventory_update_to');
+    if ($updateTo) {
+        $options['--update-to'] = (string) $this->resolveTimeInput($updateTo, $this->defaultTo(), true);
+    }
+
+    if ($request->boolean('inventory_without_extra')) {
+        $options['--without-extra'] = true;
+    }
+
+    if ($shopId !== null) {
+        $options['--shop-id'] = $shopId;
+    }
+
+    return $options;
+}
 
     private function buildOrderSyncOptions(Request $request, ?int $shopId): array
     {
@@ -225,6 +271,8 @@ class ShopeeDiagnosticsController extends Controller
         $inputs['time_to'] = $this->formatDateInput($inputs['time_to'] ?? null, $defaultTo);
         $inputs['sync_time_from'] = $this->formatDateInput($inputs['sync_time_from'] ?? null, $defaultFrom);
         $inputs['sync_time_to'] = $this->formatDateInput($inputs['sync_time_to'] ?? null, $defaultTo);
+        $inputs['inventory_update_from'] = $this->formatDateInput($inputs['inventory_update_from'] ?? null, $defaultFrom);
+        $inputs['inventory_update_to'] = $this->formatDateInput($inputs['inventory_update_to'] ?? null, $defaultTo);
 
         return $inputs;
     }

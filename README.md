@@ -44,6 +44,7 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
   - Automatically batches `order/get_package_detail` calls (50 package numbers per chunk) after persisting orders to enrich logistics metadata in `shopee_order_packages`.
   - The command prints a short summary (new vs updated orders) and surfaces the next pagination cursor when more data is available.
   - Valid values for `--status` follow Shopee's documented lifecycle (`UNPAID`, `READY_TO_SHIP`, ..., `COMPLETED`). See `docs/shopee_api.md` for details.
+- `php artisan shopee:inventory-sync [options]`: syncs Shopee product inventory (item list, base info, extra metrics, models) into the local `shopee_items` / `shopee_item_models` tables. Core options: `--statuses`, `--page-size`, `--offset`, `--update-from`, `--update-to`, `--without-extra`.
 - `php artisan shopee:ads-balance`: fetches the ads total balance, stores a timestamped snapshot, and prints the synced amount.
 - `php artisan shopee:ads-sync-campaigns [--ad-type=]`: fetches the product-level campaign list (auto/manual) and upserts it into `shopee_ads_campaigns` for dashboard usage.
 - `php artisan shopee:ads-sync-campaign-settings [--campaign-ids=] [--info-types=]`: fetches detailed campaign settings (budget, keywords, placements) and stores them on existing campaign records.
@@ -66,6 +67,8 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
 - `shopee_orders`: one row per `order_sn`, including buyer basics, monetary totals, recipient address, timestamps, and the raw Shopee payload for auditing.
 - `shopee_order_items`: child table holding the `item_list` entries mapped from the detail payload.
 - `shopee_order_packages`: child table capturing package metadata (package number, carrier, logistics channel, tracking reference).
+- `shopee_items`: product catalog table storing Shopee item base info, images, stock, and engagement metrics (populated by the inventory sync).
+- `shopee_item_models`: variation-level pricing/stock records linked to `shopee_items`.
 
 
 

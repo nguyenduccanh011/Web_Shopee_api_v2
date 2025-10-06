@@ -1,6 +1,6 @@
-﻿# Shopee API Integration Notes
+# Shopee API Integration Notes
 
-_Last updated: 2025-10-05_
+_Last updated: 2025-10-06_
 
 ## Authorization Flow Overview
 1. Generate the authorization link and share it with the seller.
@@ -360,6 +360,65 @@ equest_order_status_pending not applicable here.\n- Key response fields:\n  - pa
   - 
 ecipient_address (masked per region) and optional geolocation for BR channel 90026.
 - Use cases: enrich dashboard with live logistics status, populate package cards, and highlight issues (e.g. LOGISTICS_DELIVERY_FAILED).\n\n
+## Product Inventory APIs
+### Item list (`/api/v2/product/get_item_list`)
+- Method: `GET` (shop signature formula with `access_token` + `shop_id`).
+- Required query params:
+  - `offset`: zero-based starting index for the current page; reuse `next_offset` when `has_next_page` is true.
+  - `page_size`: number of records per page (1-100).
+  - `item_status`: repeated query parameter; accepted values `NORMAL`, `BANNED`, `UNLIST`, `REVIEWING`, `SELLER_DELETE`, `SHOPEE_DELETE`.
+- Optional query params:
+  - `update_time_from` / `update_time_to`: Unix timestamps to constrain updates (Shopee requires `from <= to`).
+- Response structure:
+  - `response.item`: list entries contain `item_id`, `item_status`, `update_time`, and `tag.kit` (boolean flag added 2024-10-18).
+  - `response.total_count`: total items across all pages.
+  - `response.has_next_page`: indicates if another request is needed.
+  - `response.next_offset`: offset value for the next request when pagination continues.
+- Error notes: Shopee returns `error_param_item_status` for unsupported statuses and `error_param` when the offset exceeds the list limit; retry with `next_offset` on the previous page.
+- TODO: capture full sample payloads once inventory sync is implemented and document additional `tag` fields if Shopee extends the response.
+
+### Item base info (`/api/v2/product/get_item_base_info`)
+- Method: `GET` (shop signature formula with `access_token` + `shop_id`).
+- Required query params:
+  - `item_id_list`: up to 50 item IDs per request; Shopee rejects empty lists.
+- Optional query params:
+  - `need_tax_info`: include tax block for BR/PL/TW markets when true.
+  - `need_complaint_policy`: include complaint policy fields for PL sellers when true.
+- Response highlights:
+  - Core fields: `item_id`, `category_id`, `item_name`, `description_type`, `description`/`extended_description`, `item_sku`, `create_time`, `update_time`.
+  - `attribute_list`: captures category attributes with value metadata (`value_id`, `original_value_name`, `value_unit`).
+  - `price_info`: only returned for single-model listings; modelled items require `/api/v2/product/get_model_list` for price/weight.
+  - `image.image_url_list` and `image.image_id_list`: primary gallery; promotion imagery exposed via `promotion_image`.
+  - Logistics & fulfillment: `logistic_info`, `pre_order` (`is_pre_order`, `days_to_ship`), `has_model`, `is_fulfillment_by_shopee`.
+  - Inventory: `stock_info_v2.summary_info` and per-location `seller_stock` / `shopee_stock`; includes advance fulfillment buckets for PH/VN/ID/MY.
+  - Optional blocks gated by flags/region: `tax_info`, `complaint_policy`, `compatibility_info`, `certification_info`.
+- Notes:
+  - Shopee returns `error_query_over_itemid_size` when exceeding 50 IDs.
+  - Use this payload as the authoritative source for product metadata persisted locally; plan derived tables for attributes, logistics channels, and stock locations.
+
+### Item extra info (`/api/v2/product/get_item_extra_info`)
+- Method: `GET` (shop signature formula with `access_token` + `shop_id`).
+- Required query params:
+  - `item_id_list`: up to 50 IDs, same batching rules as base info.
+- Response highlights:
+  - Returns engagement metrics (`sale`, `views`, `likes`, `comment_count`) and `rating_star`.
+  - Intended for dashboard analytics; does not expose pricing or stock fields.
+- Error notes: `product.error_param` indicates invalid or empty `item_id_list`.
+- TODO: decide refresh cadence for these KPIs and whether to persist raw counts or daily deltas for reporting.\n- Persistence: php artisan shopee:inventory-sync iterates over these endpoints, populating shopee_items (base/extra payloads) and shopee_item_models (variation pricing + stock) while storing raw payload snapshots for diagnostics.\n\n### Item model list (`/api/v2/product/get_model_list`)
+- Method: `GET` (shop signature formula with `access_token` + `shop_id`).
+- Required query params:
+  - `item_id`: Shopee item ID (single item per request).
+- Response highlights:
+  - `tier_variation`: describes variation tiers with option names and optional imagery; combine with `tier_index` on each model to map option selections.
+  - `model`: per-variation entries including `model_id`, `model_sku`, `model_status`, and `promotion_id`.
+  - Pricing: `price_info` array mirrors base info but per model; supports decimal pricing in SG/MY/BR/MX/PL/ES/AR, exposes SIP price fields and localized price/promotion values (updated 2025-09-05).
+  - Inventory: `stock_info_v2` with summary and per-location `seller_stock` / `shopee_stock`, plus advance fulfillment buckets for PH/VN/ID/MY; enforce reserved vs available constraints when persisting.
+  - Logistics metadata: per-model `weight`, `dimension` (package_length/width/height), and `is_fulfillment_by_shopee` flag.
+  - `standardise_tier_variation`: optional mapping to Shopee-standard variation dictionary (IDs, names, imagery).
+- Notes:
+  - Shopee returns `product.error_param` when `item_id` missing; `error_item_not_found` when the item is absent or not owned by the shop.
+  - Use this payload with base info to maintain model-level pricing/stock tables and reconcile aggregated stock totals.
+- TODO: during sync, verify `stock_info_v2.summary_info.total_available_stock` matches summed seller + shopee stock; log discrepancies for diagnostics.
 ## Internal Settlement API
 
 ### GET /api/escrow/payouts
@@ -373,7 +432,7 @@ ecipient_address (masked per region) and optional geolocation for BR channel 900
   - `meta`: includes `shop_id`, `from`, `to`, `entry_count`.
 - Notes:
   - Backend auto-paginates through `/api/v2/payment/get_escrow_list` until Shopee returns `more = false`.
-  - Totals use Shopee’s payout amount as provided (currency derived from shop settings).
+  - Totals use Shopee�s payout amount as provided (currency derived from shop settings).
 
 ### ads/get_total_balance (ads credit snapshot)
 - Method: GET (shop signature formula with `access_token` + `shop_id`).
@@ -383,3 +442,10 @@ ecipient_address (masked per region) and optional geolocation for BR channel 900
 - `/api/v2/ads/get_product_level_campaign_id_list` wired via `ShopeeAdsService::syncCampaigns()`; results stored in `shopee_ads_campaigns` and exposed on `/admin/ads`.
 - `/api/v2/ads/get_product_level_campaign_setting_info` wired to `ShopeeAdsService::syncCampaignSettings()` (chunks of 100 IDs, default info types 1-4). Populates columns on `shopee_ads_campaigns` (name, status, budget, placement, etc.) and surfaces them on `/admin/ads`.
 - `/api/v2/ads/get_all_cpc_ads_daily_performance` mapped to `ShopeeAdsService::syncDailyPerformance()` (validating <=31-day range). Persists rows in `shopee_ads_daily_performance` and powers the daily metrics table on `/admin/ads`.
+
+
+
+
+
+
+

@@ -1,5 +1,12 @@
 # Documentation Changelog
 
+## 2025-10-06
+- Introduced Shopee inventory sync pipeline: `php artisan shopee:inventory-sync` persists item base/extra/model data into `shopee_items` / `shopee_item_models` tables.
+- Documented Shopee inventory endpoint `/api/v2/product/get_item_list` in `docs/shopee_api.md`, covering parameters, pagination, and tag payload.
+- Added base and extra info documentation (`/api/v2/product/get_item_base_info`, `/api/v2/product/get_item_extra_info`) to support upcoming inventory sync.
+- Refreshed Shopee API notes last-updated stamp after incorporating the inventory slice TODO.
+- Documented model-level inventory endpoint (`/api/v2/product/get_model_list`) with pricing/stock notes.
+
 ## 2025-10-05
 - Added admin settlement dashboard (`/admin/escrow`) consuming the new payout API.
 - Added admin shops onboarding button that redirects to the Shopee authorization flow and recorded multi-shop support in `docs/todo.md`.
@@ -42,6 +49,12 @@
 - Added internal diagnostics UI at `/admin/shopee/diagnostics` for quick connectivity checks (pending auth hardening).
 - Updated workflow to require documenting verification steps and usage guidance after each feature.
 - Stored authorization code alongside tokens (migration + diagnostics display) to support API flows needing original code.
+
+
+
+
+
+
 
 
 

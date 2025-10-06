@@ -175,6 +175,43 @@ body { font-family: Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 
         </div>
 
         <div class="card">
+            <h2>Sync Inventory to Database</h2>
+            <p class="info">Runs <code>php artisan shopee:inventory-sync</code> to pull item list/base/extra/model data and store it locally.</p>
+            <form method="POST">
+                @csrf
+                <input type="hidden" name="action" value="sync-inventory">
+                <div class="form-group">
+                    <label for="inventory_statuses">Item statuses (comma separated)</label>
+                    <input type="text" id="inventory_statuses" name="inventory_statuses" value="{{ $inputs['inventory_statuses'] ?? 'NORMAL' }}" placeholder="NORMAL,BANNED">
+                    <small>Defaults to <code>NORMAL</code>. Separate multiple statuses with commas.</small>
+                </div>
+                <div class="form-group">
+                    <label for="inventory_page_size">Page size</label>
+                    <input type="number" id="inventory_page_size" name="inventory_page_size" min="1" max="100" value="{{ $inputs['inventory_page_size'] ?? 50 }}">
+                </div>
+                <div class="form-group">
+                    <label for="inventory_offset">Offset</label>
+                    <input type="number" id="inventory_offset" name="inventory_offset" min="0" value="{{ $inputs['inventory_offset'] ?? 0 }}">
+                </div>
+                <div class="form-group">
+                    <label for="inventory_update_from">Update time from (optional)</label>
+                    <input type="date" id="inventory_update_from" name="inventory_update_from" value="{{ $inputs['inventory_update_from'] ?? '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="inventory_update_to">Update time to (optional)</label>
+                    <input type="date" id="inventory_update_to" name="inventory_update_to" value="{{ $inputs['inventory_update_to'] ?? '' }}">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="inventory_without_extra" value="1" {{ !empty($inputs['inventory_without_extra']) ? 'checked' : '' }}>
+                        Skip extra metrics (sale/views/likes/rating)
+                    </label>
+                </div>
+                <button type="submit" {{ $latestToken ? '' : 'disabled' }}>Sync inventory</button>
+            </form>
+        </div>
+
+        <div class="card">
             <h2>Sync Orders to Database</h2>
             <p class="info">Runs <code>php artisan shopee:fetch-orders</code> with the parameters below and stores the results locally.</p>
             <form method="POST">
