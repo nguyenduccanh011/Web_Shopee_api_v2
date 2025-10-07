@@ -9,6 +9,9 @@
   - Shop-level: client `get_all_cpc_ads_hourly_performance`, migration/model `shopee_ads_hourly_performances`, service `syncHourlyPerformance`, CLI `shopee:ads-sync-hourly-performance`.
   - Campaign-level: client `get_product_campaign_hourly_performance`, migration/model `shopee_ads_campaign_hourly_performances`, service `syncCampaignHourlyPerformance`, CLI `shopee:ads-sync-campaign-hourly-performance`.
 - Ads dashboard: added Hourly sections (shop and campaign) with date selector, sync forms, and summary tables.
+- Admin orders: added dedicated order detail page (`/admin/orders/{order_sn}`) rendering internal API (`/api/orders/{order_sn}` and `/api/orders/{order_sn}/escrow`) with buyer/recipient, items, packages, escrow summary, and raw payload toggle.
+- Added flash sale internal APIs: `GET /api/flash-sale/orders` (orders with `promotion_type=flash_sale`) and `GET /api/flash-sale/items` (items/models with `promotion_id`), both paginated and filterable by `shop_id`.
+ - Integrated Shopee Shop Flash Sale APIs (read-only): client methods `get_shop_flash_sale_list` and `get_shop_flash_sale_items`, service `ShopeeFlashSaleService`, and Admin Flash deals section for live listing + item viewer with filters.
 
 ## 2025-10-06
 - Completed admin product list (`/admin/items`) with internal API (`/api/items`), including filters and pagination.

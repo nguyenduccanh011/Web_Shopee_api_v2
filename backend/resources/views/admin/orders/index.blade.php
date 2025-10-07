@@ -151,6 +151,7 @@
 @push('scripts')
 <script>
 const ordersApi = "{{ $apiBaseUrl }}";
+const orderDetailBase = "{{ $detailBaseUrl }}";
         const activeShopId = {{ $activeShopId ?? "null" }};
         const shopField = document.querySelector("input[name='shop_id']");
 
@@ -244,7 +245,7 @@ const ordersApi = "{{ $apiBaseUrl }}";
 
             ordersBody.innerHTML = orders.map(order => `
                 <tr data-order-sn="${order.order_sn}">
-                    <td>${order.order_sn}</td>
+                    <td><a href="${orderDetailBase}/${encodeURIComponent(order.order_sn)}" class="order-link">${order.order_sn}</a></td>
                     <td><span class="status-pill">${order.order_status || '-'}</span></td>
                     <td>${formatCurrency(order.total_amount, order.currency)}</td>
                     <td>${order.payment_method || '-'}</td>

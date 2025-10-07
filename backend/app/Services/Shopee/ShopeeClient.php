@@ -673,6 +673,81 @@ class ShopeeClient
             'Content-Type' => 'application/json',
         ];
     }
+
+    public function getShopFlashSaleList(
+        string $accessToken,
+        int $shopId,
+        int $type,
+        ?int $startTime = null,
+        ?int $endTime = null,
+        int $offset = 0,
+        int $limit = 20
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/shop_flash_sale/get_shop_flash_sale_list';
+
+        $limit = max(1, min(100, $limit));
+        $offset = max(0, min(1000, $offset));
+
+        $query = array_filter(
+            array_merge(
+                $this->signedQuery($path, $timestamp, [
+                    ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                    ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+                ]),
+                [
+                    'access_token' => $accessToken,
+                    'shop_id' => $shopId,
+                    'type' => $type,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                    'offset' => $offset,
+                    'limit' => $limit,
+                ]
+            ),
+            static fn ($v) => $v !== null && $v !== ''
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getShopFlashSaleItems(
+        string $accessToken,
+        int $shopId,
+        int $flashSaleId,
+        int $offset = 0,
+        int $limit = 20
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/shop_flash_sale/get_shop_flash_sale_items';
+
+        $limit = max(1, min(100, $limit));
+        $offset = max(0, min(1000, $offset));
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'flash_sale_id' => $flashSaleId,
+                'offset' => $offset,
+                'limit' => $limit,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
 }
 
 

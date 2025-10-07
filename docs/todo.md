@@ -19,3 +19,6 @@
 - Built admin orders dashboard (table + filters) consuming internal API; added inline detail view.
 - Added `/api/escrow/payouts` endpoint for payout list + daily summary.
 - Added admin settlement dashboard at `/admin/escrow` consuming `/api/escrow/payouts`.
+- Built admin product list page (`/admin/items`) with internal API (`/api/items`), filters, pagination, and link to detail page.
+- Built product detail page (`/admin/items/{item_id}`) showing item metadata, image gallery, models table (price/stock), and raw base/extra payloads.
+- Added item detail API `GET /api/items/{item_id}` with `include=payload`.

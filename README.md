@@ -17,6 +17,7 @@ Internal tool for syncing data from Shopee and generating lightweight operationa
 - `docs/architecture.md`: current and planned system structure.
 - `docs/shopee_api.md`: integration details and open Shopee API questions.
 - `docs/changelog.md`: history of documentation updates.
+- `docs/flash_sale.md`: live shop flash sale integration details (list/items APIs) and Admin UI usage.
 
 ## Workflow & TODOs
 - `docs/workflow.md`: see the "TODO / planning protocol" for post-completion follow-ups and approval flow.
@@ -70,6 +71,19 @@ This application is designed for shared hosting environments. Key considerations
 ### Internal API stubs
 - `GET /api/orders`: returns paginated orders stored locally. Supports `status`, `from`, `to`, `page`, and `per_page` query params (defaults to last 14 days, max 100 per page).
 - `GET /api/orders/{order_sn}`: returns detailed order payload (items, packages, recipient, buyer). Accepts `include=payload` to embed the raw Shopee payload for debugging.
+- `GET /api/flash-sale/orders`: returns paginated orders containing at least one item purchased under a flash sale (`promotion_type=flash_sale`). Supports `from`, `to`, `shop_id`, `page`, `per_page`.
+- `GET /api/flash-sale/items`: returns products with models currently tagged with a promotion id (heuristic for promoted/flash sale items) from the latest inventory sync. Supports `shop_id`, `q`, `page`, `per_page`.
+
+### Admin dashboards
+- Ads: balance snapshots, campaign list, daily/hourly performance, manual sync actions.
+- Orders: list + detail, filters, inline packages and items, escrow panel.
+- Products: inventory list and detail (models, images, payloads).
+- Escrow: payout list + daily summary.
+- Flash deals: three sections to support promotion ops:
+  - Orders with flash-sale items (from stored orders; filter by date/shop).
+  - Promoted items (from inventory sync; items with models having `promotion_id`).
+  - Live shop flash sales (Shopee API): list current shop flash sales filtered by `type` (all/upcoming/ongoing/expired) and optional date window; view items of a selected sale.
+    - Backed by client calls to `/api/v2/shop_flash_sale/get_shop_flash_sale_list` and `/api/v2/shop_flash_sale/get_shop_flash_sale_items` with automatic token refresh.
 ## Diagnostics tooling
 - `/admin/shopee/diagnostics`: internal-only page to generate auth links, inspect shop info/order list responses, and trigger the CLI-powered order synchronization without leaving the browser. The sync form mirrors the CLI options and streams the artisan output for quick verification. TODO: secure with authentication before external rollout.
 

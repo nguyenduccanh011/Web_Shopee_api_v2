@@ -218,6 +218,10 @@
                         <span class="nav-icon"></span>
                         Orders
                     </a>
+                    <a href="{{ route('admin.items.index') }}" class="nav-link {{ request()->routeIs('admin.items.*') ? 'active' : '' }}">
+                        <span class="nav-icon"></span>
+                        Products
+                    </a>
                 </div>
                 <div class="nav-section">
                     <div class="nav-title">Marketing</div>
@@ -225,9 +229,9 @@
                         <span class="nav-icon"></span>
                         Shopee ads
                     </a>
-                    <a href="#" class="nav-link disabled" onclick="return false;">
+                    <a href="{{ route('admin.flash.index') }}" class="nav-link {{ request()->routeIs('admin.flash.*') ? 'active' : '' }}">
                         <span class="nav-icon"></span>
-                        Flash deals (coming soon)
+                        Flash deals
                     </a>
                     <a href="#" class="nav-link disabled" onclick="return false;">
                         <span class="nav-icon"></span>

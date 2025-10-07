@@ -29,6 +29,7 @@ class ShopeeOrderDashboardController extends Controller
             'defaultFrom' => $defaultFrom->toDateString(),
             'defaultTo' => $defaultTo->toDateString(),
             'apiBaseUrl' => url('/api/orders'),
+            'detailBaseUrl' => url('/admin/orders'),
             'shops' => $this->shopManager->listShops(),
             'activeShopId' => $activeShopId,
         ]);
