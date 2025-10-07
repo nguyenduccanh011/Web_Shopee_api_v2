@@ -26,15 +26,27 @@ class ShopeeAdsDashboardController extends Controller
         $activeShopId = $this->shopContext->getActiveShopId();
         $shops = $this->shopManager->listShops();
 
+        $days = (int) ($request->input('performance_days', 14));
+        $hourlyDate = $this->parseDateOrDefault($request->input('hourly_date'), CarbonImmutable::now()->subDay());
         $recentBalances = $this->adsService->getRecentBalances(10, $activeShopId);
         $campaigns = $this->adsService->getCampaigns(50, $activeShopId);
-        $dailyPerformance = $this->adsService->getDailyPerformance((int) ($request->input('performance_days', 14)), $activeShopId);
+        $dailyPerformance = $this->adsService->getDailyPerformance($days, $activeShopId);
+        $dailySummary = $this->summarizeDailyPerformance($dailyPerformance);
+        $campaignDailySummary = $this->adsService->getCampaignDailyPerformanceSummary($days, $activeShopId, 20);
+        $hourlyPerformance = $this->adsService->getHourlyPerformance($hourlyDate, $activeShopId);
+        $campaignHourlySummary = $this->adsService->getCampaignHourlySummary($hourlyDate, $activeShopId, 20);
 
         return view('admin.ads.index', [
             'latestBalance' => $recentBalances->first(),
             'recentBalances' => $recentBalances,
             'campaigns' => $campaigns,
             'dailyPerformance' => $dailyPerformance,
+            'dailySummary' => $dailySummary,
+            'performanceDays' => $days,
+            'campaignDailySummary' => $campaignDailySummary,
+            'hourlyDate' => $hourlyDate->toDateString(),
+            'hourlyPerformance' => $hourlyPerformance,
+            'campaignHourlySummary' => $campaignHourlySummary,
             'shops' => $shops,
             'activeShopId' => $activeShopId,
             'status' => $request->session()->get('status'),
@@ -81,6 +93,53 @@ class ShopeeAdsDashboardController extends Controller
 
                 $message = sprintf(
                     'Synced %d daily performance row(s) for shop %s.',
+                    $result['synced'],
+                    $shopId ?? 'n/a'
+                );
+            } elseif ($target === 'campaign-daily-performance') {
+                $range = $this->resolveDateRange(
+                    $request->input('start_date'),
+                    $request->input('end_date')
+                );
+
+                $campaignIds = $this->parseCsv($request->input('campaign_ids'));
+                $campaignIds = array_values(array_filter(array_map('intval', $campaignIds), fn ($v) => $v > 0));
+
+                $result = $this->adsService->syncCampaignDailyPerformance(
+                    empty($campaignIds) ? null : $campaignIds,
+                    $range['start'],
+                    $range['end'],
+                    $shopId
+                );
+
+                $message = sprintf(
+                    'Synced %d campaign daily performance row(s) for shop %s.',
+                    $result['synced'],
+                    $shopId ?? 'n/a'
+                );
+            } elseif ($target === 'hourly-performance') {
+                $date = $this->parseDateOrDefault($request->input('date'), CarbonImmutable::now()->subDay());
+
+                $result = $this->adsService->syncHourlyPerformance($date, $shopId);
+
+                $message = sprintf(
+                    'Synced %d hourly performance row(s) for shop %s.',
+                    $result['synced'],
+                    $shopId ?? 'n/a'
+                );
+            } elseif ($target === 'campaign-hourly-performance') {
+                $date = $this->parseDateOrDefault($request->input('date'), CarbonImmutable::now()->subDay());
+                $campaignIds = $this->parseCsv($request->input('campaign_ids'));
+                $campaignIds = array_values(array_filter(array_map('intval', $campaignIds), fn ($v) => $v > 0));
+
+                $result = $this->adsService->syncCampaignHourlyPerformance(
+                    empty($campaignIds) ? null : $campaignIds,
+                    $date,
+                    $shopId
+                );
+
+                $message = sprintf(
+                    'Synced %d campaign hourly performance row(s) for shop %s.',
                     $result['synced'],
                     $shopId ?? 'n/a'
                 );
@@ -138,5 +197,47 @@ class ShopeeAdsDashboardController extends Controller
         } catch (Throwable) {
             return $default;
         }
+    }
+
+    private function summarizeDailyPerformance($rows): array
+    {
+        $totals = [
+            'impressions' => 0,
+            'clicks' => 0,
+            'expense' => 0.0,
+            'direct_gmv' => 0.0,
+            'broad_gmv' => 0.0,
+            'direct_orders' => 0,
+            'broad_orders' => 0,
+            'direct_items' => 0,
+            'broad_items' => 0,
+        ];
+
+        foreach ($rows as $row) {
+            $totals['impressions'] += (int) ($row->impression ?? 0);
+            $totals['clicks'] += (int) ($row->clicks ?? 0);
+            $totals['expense'] += (float) ($row->expense ?? 0);
+            $totals['direct_gmv'] += (float) ($row->direct_gmv ?? 0);
+            $totals['broad_gmv'] += (float) ($row->broad_gmv ?? 0);
+            $totals['direct_orders'] += (int) ($row->direct_order ?? 0);
+            $totals['broad_orders'] += (int) ($row->broad_order ?? 0);
+            $totals['direct_items'] += (int) ($row->direct_item_sold ?? 0);
+            $totals['broad_items'] += (int) ($row->broad_item_sold ?? 0);
+        }
+
+        $totals['ctr'] = $totals['impressions'] > 0
+            ? round(($totals['clicks'] / $totals['impressions']) * 100, 2)
+            : null;
+        $totals['cpc'] = $totals['clicks'] > 0
+            ? round($totals['expense'] / $totals['clicks'], 2)
+            : null;
+        $totals['direct_roas'] = $totals['expense'] > 0
+            ? round($totals['direct_gmv'] / $totals['expense'], 2)
+            : null;
+        $totals['broad_roas'] = $totals['expense'] > 0
+            ? round($totals['broad_gmv'] / $totals['expense'], 2)
+            : null;
+
+        return $totals;
     }
 }

@@ -156,6 +156,97 @@ class ShopeeClient
         return $response->json();
     }
 
+    public function getProductCampaignDailyPerformance(
+        string $accessToken,
+        int $shopId,
+        int $campaignId,
+        string $startDate,
+        string $endDate
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/ads/get_product_campaign_daily_performance';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'campaign_id' => $campaignId,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 60))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getAllCpcAdsHourlyPerformance(
+        string $accessToken,
+        int $shopId,
+        string $performanceDate
+    ): array {
+        $timestamp = time();
+        $path = '/api/v2/ads/get_all_cpc_ads_hourly_performance';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'performance_date' => $performanceDate,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 60))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
+    public function getProductCampaignHourlyPerformance(
+        string $accessToken,
+        int $shopId,
+        array $campaignIdList,
+        string $performanceDate
+    ): array {
+        if (empty($campaignIdList)) {
+            return [];
+        }
+
+        $timestamp = time();
+        $path = '/api/v2/ads/get_product_campaign_hourly_performance';
+
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+                'campaign_id_list' => implode(',', array_map('intval', $campaignIdList)),
+                'performance_date' => $performanceDate,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 60))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
     public function getAllCpcAdsDailyPerformance(
         string $accessToken,
         int $shopId,

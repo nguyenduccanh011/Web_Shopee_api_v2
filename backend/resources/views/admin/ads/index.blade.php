@@ -217,7 +217,18 @@
 
         <div class="card">
             <h2>Daily performance</h2>
-            <div class="actions">
+            <div class="actions" style="justify-content: space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+                <form method="GET" action="{{ route('admin.ads.index') }}" style="display:flex; gap:12px; align-items:center;">
+                    <label>
+                        <span>Show last</span>
+                        <select name="performance_days">
+                            @foreach([7,14,30,60,90] as $opt)
+                                <option value="{{ $opt }}" {{ ($performanceDays ?? 14) == $opt ? 'selected' : '' }}>{{ $opt }} days</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button type="submit">Apply</button>
+                </form>
                 <form method="POST" action="{{ route('admin.ads.sync') }}">
                     @csrf
                     <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
@@ -233,6 +244,21 @@
                     <button type="submit">Sync daily performance</button>
                 </form>
             </div>
+            @if(($dailySummary['impressions'] ?? 0) > 0 || ($dailySummary['expense'] ?? 0) > 0)
+                <div class="metrics" style="margin-top: 12px;">
+                    <div class="metric-card"><span>Impressions</span><strong>{{ number_format($dailySummary['impressions'] ?? 0) }}</strong></div>
+                    <div class="metric-card"><span>Clicks</span><strong>{{ number_format($dailySummary['clicks'] ?? 0) }}</strong></div>
+                    <div class="metric-card"><span>CTR</span><strong>{{ isset($dailySummary['ctr']) ? number_format((float) $dailySummary['ctr'], 2) . '%' : 'n/a' }}</strong></div>
+                    <div class="metric-card"><span>Expense</span><strong>{{ number_format((float) ($dailySummary['expense'] ?? 0), 2) }}</strong></div>
+                    <div class="metric-card"><span>Avg CPC</span><strong>{{ isset($dailySummary['cpc']) ? number_format((float) $dailySummary['cpc'], 2) : 'n/a' }}</strong></div>
+                    <div class="metric-card"><span>Direct GMV</span><strong>{{ number_format((float) ($dailySummary['direct_gmv'] ?? 0), 2) }}</strong></div>
+                    <div class="metric-card"><span>Broad GMV</span><strong>{{ number_format((float) ($dailySummary['broad_gmv'] ?? 0), 2) }}</strong></div>
+                    <div class="metric-card"><span>Direct ROAS</span><strong>{{ isset($dailySummary['direct_roas']) ? number_format((float) $dailySummary['direct_roas'], 2) : 'n/a' }}</strong></div>
+                    <div class="metric-card"><span>Broad ROAS</span><strong>{{ isset($dailySummary['broad_roas']) ? number_format((float) $dailySummary['broad_roas'], 2) : 'n/a' }}</strong></div>
+                    <div class="metric-card"><span>Orders (Direct/Broad)</span><strong>{{ number_format($dailySummary['direct_orders'] ?? 0) }} / {{ number_format($dailySummary['broad_orders'] ?? 0) }}</strong></div>
+                    <div class="metric-card"><span>Items sold (Direct/Broad)</span><strong>{{ number_format($dailySummary['direct_items'] ?? 0) }} / {{ number_format($dailySummary['broad_items'] ?? 0) }}</strong></div>
+                </div>
+            @endif
             @if($dailyPerformance->isEmpty())
                 <p class="empty">No daily performance data stored yet.</p>
             @else
@@ -266,6 +292,179 @@
                         @endforeach
                     </tbody>
                 </table>
+            @endif
+        </div>
+
+        <div class="card">
+            <h2>Hourly performance</h2>
+            <div class="actions" style="justify-content: space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+                <form method="GET" action="{{ route('admin.ads.index') }}" style="display:flex; gap:12px; align-items:center;">
+                    <label>
+                        <span>Date</span>
+                        <input type="date" name="hourly_date" value="{{ $hourlyDate ?? now()->subDay()->toDateString() }}">
+                    </label>
+                    <button type="submit">Apply</button>
+                </form>
+                <form method="POST" action="{{ route('admin.ads.sync') }}">
+                    @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                    <input type="hidden" name="target" value="hourly-performance">
+                    <label>
+                        <span>Date</span>
+                        <input type="date" name="date" value="{{ $hourlyDate ?? now()->subDay()->toDateString() }}">
+                    </label>
+                    <button type="submit">Sync hourly</button>
+                </form>
+            </div>
+            @if(isset($hourlyPerformance) && $hourlyPerformance->isNotEmpty())
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Hour</th>
+                            <th>Impressions</th>
+                            <th>Clicks</th>
+                            <th>CTR</th>
+                            <th>Expense</th>
+                            <th>Direct GMV</th>
+                            <th>Broad GMV</th>
+                            <th>Direct ROAS</th>
+                            <th>Broad ROAS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($hourlyPerformance as $row)
+                            <tr>
+                                <td>{{ str_pad((string)($row->hour ?? 0), 2, '0', STR_PAD_LEFT) }}:00</td>
+                                <td>{{ number_format($row->impression ?? 0) }}</td>
+                                <td>{{ number_format($row->clicks ?? 0) }}</td>
+                                <td>{{ $row->ctr !== null ? number_format((float) $row->ctr, 2) . '%' : 'n/a' }}</td>
+                                <td>{{ $row->expense !== null ? number_format((float) $row->expense, 2) : 'n/a' }}</td>
+                                <td>{{ $row->direct_gmv !== null ? number_format((float) $row->direct_gmv, 2) : 'n/a' }}</td>
+                                <td>{{ $row->broad_gmv !== null ? number_format((float) $row->broad_gmv, 2) : 'n/a' }}</td>
+                                <td>{{ $row->direct_roas !== null ? number_format((float) $row->direct_roas, 2) : 'n/a' }}</td>
+                                <td>{{ $row->broad_roas !== null ? number_format((float) $row->broad_roas, 2) : 'n/a' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <p class="empty">No hourly data for selected date. Sync to populate.</p>
+            @endif
+        </div>
+
+        <div class="card">
+            <h2>Campaign daily performance</h2>
+            <div class="actions" style="justify-content: flex-start; align-items:center; gap:16px; flex-wrap:wrap;">
+                <form method="POST" action="{{ route('admin.ads.sync') }}">
+                    @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                    <input type="hidden" name="target" value="campaign-daily-performance">
+                    <label>
+                        <span>Campaign IDs (CSV, optional)</span>
+                        <input type="text" name="campaign_ids" placeholder="e.g. 123,456">
+                    </label>
+                    <label>
+                        <span>Start date</span>
+                        <input type="date" name="start_date" value="{{ now()->subDays(($performanceDays ?? 14))->toDateString() }}">
+                    </label>
+                    <label>
+                        <span>End date</span>
+                        <input type="date" name="end_date" value="{{ now()->subDay()->toDateString() }}">
+                    </label>
+                    <button type="submit">Sync campaign daily</button>
+                </form>
+            </div>
+            @if(isset($campaignDailySummary) && $campaignDailySummary->isNotEmpty())
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Campaign ID</th>
+                            <th>Name</th>
+                            <th>Impr.</th>
+                            <th>Clicks</th>
+                            <th>CTR</th>
+                            <th>Expense</th>
+                            <th>Direct GMV</th>
+                            <th>Broad GMV</th>
+                            <th>Direct ROAS</th>
+                            <th>Broad ROAS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($campaignDailySummary as $row)
+                            <tr>
+                                <td>{{ $row['campaign_id'] }}</td>
+                                <td>{{ $row['name'] }}</td>
+                                <td>{{ number_format($row['impressions'] ?? 0) }}</td>
+                                <td>{{ number_format($row['clicks'] ?? 0) }}</td>
+                                <td>{{ isset($row['ctr']) ? number_format((float) $row['ctr'], 2) . '%' : 'n/a' }}</td>
+                                <td>{{ number_format((float) ($row['expense'] ?? 0), 2) }}</td>
+                                <td>{{ number_format((float) ($row['direct_gmv'] ?? 0), 2) }}</td>
+                                <td>{{ number_format((float) ($row['broad_gmv'] ?? 0), 2) }}</td>
+                                <td>{{ isset($row['direct_roas']) ? number_format((float) $row['direct_roas'], 2) : 'n/a' }}</td>
+                                <td>{{ isset($row['broad_roas']) ? number_format((float) $row['broad_roas'], 2) : 'n/a' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <p class="empty">No campaign daily performance data. Sync above to populate.</p>
+            @endif
+        </div>
+
+        <div class="card">
+            <h2>Campaign hourly performance</h2>
+            <div class="actions" style="justify-content: flex-start; align-items:center; gap:16px; flex-wrap:wrap;">
+                <form method="POST" action="{{ route('admin.ads.sync') }}">
+                    @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                    <input type="hidden" name="target" value="campaign-hourly-performance">
+                    <label>
+                        <span>Campaign IDs (CSV, optional)</span>
+                        <input type="text" name="campaign_ids" placeholder="e.g. 123,456">
+                    </label>
+                    <label>
+                        <span>Date</span>
+                        <input type="date" name="date" value="{{ $hourlyDate ?? now()->subDay()->toDateString() }}">
+                    </label>
+                    <button type="submit">Sync campaign hourly</button>
+                </form>
+            </div>
+            @if(isset($campaignHourlySummary) && $campaignHourlySummary->isNotEmpty())
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Campaign ID</th>
+                            <th>Name</th>
+                            <th>Impr.</th>
+                            <th>Clicks</th>
+                            <th>CTR</th>
+                            <th>Expense</th>
+                            <th>Direct GMV</th>
+                            <th>Broad GMV</th>
+                            <th>Direct ROAS</th>
+                            <th>Broad ROAS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($campaignHourlySummary as $row)
+                            <tr>
+                                <td>{{ $row['campaign_id'] }}</td>
+                                <td>{{ $row['name'] }}</td>
+                                <td>{{ number_format($row['impressions'] ?? 0) }}</td>
+                                <td>{{ number_format($row['clicks'] ?? 0) }}</td>
+                                <td>{{ isset($row['ctr']) ? number_format((float) $row['ctr'], 2) . '%' : 'n/a' }}</td>
+                                <td>{{ number_format((float) ($row['expense'] ?? 0), 2) }}</td>
+                                <td>{{ number_format((float) ($row['direct_gmv'] ?? 0), 2) }}</td>
+                                <td>{{ number_format((float) ($row['broad_gmv'] ?? 0), 2) }}</td>
+                                <td>{{ isset($row['direct_roas']) ? number_format((float) $row['direct_roas'], 2) : 'n/a' }}</td>
+                                <td>{{ isset($row['broad_roas']) ? number_format((float) $row['broad_roas'], 2) : 'n/a' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <p class="empty">No campaign hourly data for selected date. Sync to populate.</p>
             @endif
         </div>
     </div>

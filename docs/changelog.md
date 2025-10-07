@@ -1,6 +1,20 @@
 # Documentation Changelog
 
+## 2025-10-07
+- Ads dashboard: added daily performance summary metrics (impressions, clicks, CTR, expense, CPC, GMV, ROAS, orders, items) and last-N-days filter.
+- Wired daily performance sync action in admin to use existing service and display results in a sortable table.
+- No API surface change; persists to `shopee_ads_daily_performances` and reuses existing Shopee client `get_all_cpc_ads_daily_performance`.
+- Added campaign daily performance sync pipeline: client `get_product_campaign_daily_performance`, service `syncCampaignDailyPerformance`, CLI `shopee:ads-sync-campaign-daily-performance`, and admin summary table with sync form. Persists to `shopee_ads_campaign_daily_performances`.
+- Added hourly performance endpoints:
+  - Shop-level: client `get_all_cpc_ads_hourly_performance`, migration/model `shopee_ads_hourly_performances`, service `syncHourlyPerformance`, CLI `shopee:ads-sync-hourly-performance`.
+  - Campaign-level: client `get_product_campaign_hourly_performance`, migration/model `shopee_ads_campaign_hourly_performances`, service `syncCampaignHourlyPerformance`, CLI `shopee:ads-sync-campaign-hourly-performance`.
+- Ads dashboard: added Hourly sections (shop and campaign) with date selector, sync forms, and summary tables.
+
 ## 2025-10-06
+- Completed admin product list (`/admin/items`) with internal API (`/api/items`), including filters and pagination.
+- Added product detail page (`/admin/items/{item_id}`) with models table and raw payload viewers.
+- Added item detail API endpoint `GET /api/items/{item_id}` with optional `include=payload` to embed raw fields and payloads.
+- Fixed Vietnamese labels/strings in admin items list view.
 - Introduced Shopee inventory sync pipeline: `php artisan shopee:inventory-sync` persists item base/extra/model data into `shopee_items` / `shopee_item_models` tables.
 - Documented Shopee inventory endpoint `/api/v2/product/get_item_list` in `docs/shopee_api.md`, covering parameters, pagination, and tag payload.
 - Added base and extra info documentation (`/api/v2/product/get_item_base_info`, `/api/v2/product/get_item_extra_info`) to support upcoming inventory sync.
@@ -61,3 +75,7 @@
 
 
 
+### 2025-10-06
+- Added admin product list dashboard skeleton: web route `/admin/items`, API route `/api/items`, controllers and Blade view with filters + pagination.
+- Linked workflow & TODOs explicitly in README and added post-completion follow-up principle.
+- Added Products menu link in admin layout; scheduled product detail page work.
