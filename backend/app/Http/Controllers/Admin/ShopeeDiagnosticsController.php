@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\ShopeeOrderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\ShopeeConfig;
 use App\Models\ShopeeToken;
 use App\Services\Shopee\ShopeeClient;
 use App\Services\Shopee\ShopeeShopContext;
@@ -13,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
 use Throwable;
 
@@ -30,13 +32,21 @@ class ShopeeDiagnosticsController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
+        $requestedEnv = $request->input('env');
+        if (in_array($requestedEnv, ['sandbox', 'production'], true)) {
+            config([
+                'shopee.env' => $requestedEnv,
+                'shopee.use_sandbox' => $requestedEnv === 'sandbox',
+            ]);
+            $this->loadDbConfigForEnv($requestedEnv);
+        }
+
         $requestedShopId = $request->input('shop_id');
         $selectedShopId = $requestedShopId !== null && $requestedShopId !== ''
             ? (int) $requestedShopId
             : $this->shopContext->getActiveShopId();
 
         $latestToken = $this->tokenManager->getLatestToken($selectedShopId);
-
         if (! $latestToken instanceof ShopeeToken && $selectedShopId === null) {
             $latestToken = $this->tokenManager->getLatestToken();
         }
@@ -77,7 +87,8 @@ class ShopeeDiagnosticsController extends Controller
             }
         }
 
-        $shops = $this->shopManager->listShops();
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $shops = $this->shopManager->listShopsByEnvironment($env);
 
         return view('shopee.diagnostics', [
             'latestToken' => $latestToken,
@@ -89,6 +100,7 @@ class ShopeeDiagnosticsController extends Controller
             'orderStatuses' => ShopeeOrderStatus::cases(),
             'shops' => $shops,
             'activeShopId' => $selectedShopId,
+            'currentEnv' => $env,
         ]);
     }
 
@@ -100,6 +112,7 @@ class ShopeeDiagnosticsController extends Controller
                     $request->input('redirect_url', (string) config('shopee.redirect_url'))
                 ),
             ],
+            'update-config' => $this->updateEnvironmentConfig($request),
             'shop-info' => $this->assertTokenPresent($token, $shopId, fn (ShopeeToken $validToken) =>
                 $this->client->getShopInfo($validToken->access_token, $validToken->shop_id)
             ),
@@ -108,10 +121,8 @@ class ShopeeDiagnosticsController extends Controller
                 $timeFrom = $this->resolveTimeInput($request->input('time_from'), $this->defaultFrom(), false);
                 $timeTo = $this->resolveTimeInput($request->input('time_to'), $this->defaultTo(), true);
                 $pageSize = max(1, min(100, (int) ($request->input('page_size') ?: 20)));
-                $optionalFields = $this->parseOptionalFields($request->input('response_optional_fields'));
-                $logisticsChannel = $request->filled('logistics_channel_id')
-                    ? (int) $request->input('logistics_channel_id')
-                    : null;
+                $optionalFields = $request->input('response_optional_fields');
+                $logisticsChannel = $request->filled('logistics_channel_id') ? (int) $request->input('logistics_channel_id') : null;
 
                 return $this->client->getOrderList(
                     $validToken->access_token,
@@ -124,141 +135,20 @@ class ShopeeDiagnosticsController extends Controller
                     $this->normalizeStatus($request->input('order_status')),
                     $request->boolean('request_order_status_pending'),
                     $optionalFields,
-                    $logisticsChannel,
+                    $logisticsChannel
                 );
             }),
-'sync-orders' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request, $shopId) {
-    $options = $this->buildOrderSyncOptions($request, $shopId ?? $validToken->shop_id);
-    $options['--from'] = (string) $this->resolveTimeInput($request->input('sync_time_from'), $this->defaultFrom(), false);
-    $options['--to'] = (string) $this->resolveTimeInput($request->input('sync_time_to'), $this->defaultTo(), true);
-
-    $exitCode = Artisan::call('shopee:fetch-orders', $options);
-
-    return [
-        'command' => 'shopee:fetch-orders',
-        'options' => $options,
-        'exit_code' => $exitCode,
-        'output' => Artisan::output(),
-    ];
-}),
-'sync-inventory' => $this->assertTokenPresent($token, $shopId, function (ShopeeToken $validToken) use ($request, $shopId) {
-    $options = $this->buildInventorySyncOptions($request, $shopId ?? $validToken->shop_id);
-
-    $exitCode = Artisan::call('shopee:inventory-sync', $options);
-
-    return [
-        'command' => 'shopee:inventory-sync',
-        'options' => $options,
-        'exit_code' => $exitCode,
-        'output' => Artisan::output(),
-    ];
-}),
-default => [
-    'message' => 'No action performed. Select an action and submit the form.',
-],
+            default => ['status' => 'noop'],
         };
     }
 
     private function assertTokenPresent(?ShopeeToken $token, ?int $shopId, callable $callback): array
     {
         if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
-            $token = $this->tokenManager->getLatestToken($shopId);
+            throw new \RuntimeException('No valid token found for the selected shop. Authorize first.');
         }
 
-        if (! $token instanceof ShopeeToken || empty($token->access_token) || $token->shop_id === null) {
-            return [
-                'message' => 'Shopee token missing or incomplete. Authorize the integration first.',
-            ];
-        }
-
-        $this->shopContext->setActiveShopId($token->shop_id);
-
-        $response = $callback($token);
-
-        if (($response['error'] ?? null) === 'error_auth') {
-            $token = $this->tokenManager->refresh($token);
-            $this->activeToken = $token;
-            $this->shopContext->setActiveShopId($token->shop_id);
-            $response = $callback($token);
-        }
-
-        return $response;
-    }
-
-    private function parseOptionalFields(?string $fields): ?array
-    {
-        if ($fields === null || trim($fields) === '') {
-            return null;
-        }
-
-        return array_filter(array_map('trim', explode(',', $fields)));
-    }
-
-
-private function buildInventorySyncOptions(Request $request, ?int $shopId): array
-{
-    $options = [
-        '--page-size' => max(1, min(100, (int) ($request->input('inventory_page_size') ?: 50))),
-        '--offset' => max(0, (int) ($request->input('inventory_offset') ?: 0)),
-    ];
-
-    $statuses = trim((string) ($request->input('inventory_statuses') ?: 'NORMAL'));
-    if ($statuses !== '') {
-        $options['--statuses'] = $statuses;
-    }
-
-    $updateFrom = $request->input('inventory_update_from');
-    if ($updateFrom) {
-        $options['--update-from'] = (string) $this->resolveTimeInput($updateFrom, $this->defaultFrom(), false);
-    }
-
-    $updateTo = $request->input('inventory_update_to');
-    if ($updateTo) {
-        $options['--update-to'] = (string) $this->resolveTimeInput($updateTo, $this->defaultTo(), true);
-    }
-
-    if ($request->boolean('inventory_without_extra')) {
-        $options['--without-extra'] = true;
-    }
-
-    if ($shopId !== null) {
-        $options['--shop-id'] = $shopId;
-    }
-
-    return $options;
-}
-
-    private function buildOrderSyncOptions(Request $request, ?int $shopId): array
-    {
-        $options = [
-            '--range-field' => $request->input('sync_time_range_field', 'update_time'),
-            '--page-size' => $request->input('sync_page_size', 20),
-            '--detail-batch-size' => $request->input('sync_detail_batch_size', 50),
-        ];
-
-        if ($shopId !== null) {
-            $options['--shop-id'] = $shopId;
-        }
-
-        if ($request->boolean('sync_request_order_status_pending')) {
-            $options['--request-pending'] = true;
-        }
-
-        $optional = [
-            '--cursor' => $request->input('sync_cursor'),
-            '--status' => $this->normalizeStatus($request->input('sync_order_status')),
-            '--optional-fields' => $request->input('sync_optional_fields'),
-            '--detail-fields' => $request->input('sync_detail_fields'),
-            '--logistics-channel' => $request->input('sync_logistics_channel_id'),
-        ];
-
-        foreach ($optional as $key => $value) {
-            if ($value !== null && $value !== '') {
-                $options[$key] = $value;
-            }
-        }
-
-        return $options;
+        return $callback($token);
     }
 
     private function buildInputDefaults(Request $request): array
@@ -340,4 +230,64 @@ private function buildInventorySyncOptions(Request $request, ?int $shopId): arra
             return $fallback->format('Y-m-d');
         }
     }
+
+    private function loadDbConfigForEnv(string $env): void
+    {
+        try {
+            $conf = ShopeeConfig::query()->where('environment', $env)->first();
+            if ($conf) {
+                $overrides = [];
+                if (!empty($conf->partner_id)) {
+                    $overrides['shopee.partner_id'] = $conf->partner_id;
+                }
+                if (!empty($conf->partner_key_encrypted)) {
+                    try {
+                        $overrides['shopee.partner_key'] = Crypt::decryptString($conf->partner_key_encrypted);
+                    } catch (Throwable) {
+                        // ignore
+                    }
+                }
+                if (!empty($conf->redirect_url)) {
+                    $overrides['shopee.redirect_url'] = $conf->redirect_url;
+                }
+                if (!empty($overrides)) {
+                    config($overrides);
+                }
+            }
+        } catch (Throwable) {
+            // ignore
+        }
+    }
+
+    private function updateEnvironmentConfig(Request $request): array
+    {
+        $env = $request->input('env');
+        if (!in_array($env, ['sandbox', 'production'], true)) {
+            $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        }
+
+        $validated = $request->validate([
+            'partner_id' => ['nullable', 'string'],
+            'partner_key' => ['nullable', 'string'],
+            'redirect_url' => ['nullable', 'url'],
+        ]);
+
+        $conf = ShopeeConfig::query()->firstOrNew(['environment' => $env]);
+        if (isset($validated['partner_id']) && $validated['partner_id'] !== '') {
+            $conf->partner_id = $validated['partner_id'];
+        }
+        if (isset($validated['partner_key']) && $validated['partner_key'] !== '') {
+            $conf->partner_key_encrypted = Crypt::encryptString($validated['partner_key']);
+        }
+        if (array_key_exists('redirect_url', $validated)) {
+            $conf->redirect_url = $validated['redirect_url'] ?: null;
+        }
+        $conf->environment = $env;
+        $conf->save();
+
+        $this->loadDbConfigForEnv($env);
+
+        return ['status' => 'ok', 'message' => 'Configuration updated for ' . $env, 'env' => $env];
+    }
 }
+

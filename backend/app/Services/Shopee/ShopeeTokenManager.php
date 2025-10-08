@@ -3,7 +3,6 @@
 namespace App\Services\Shopee;
 
 use App\Models\ShopeeToken;
-use App\Services\Shopee\ShopeeShopManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use RuntimeException;
@@ -19,6 +18,10 @@ class ShopeeTokenManager
     public function getLatestToken(?int $shopId = null): ?ShopeeToken
     {
         $query = ShopeeToken::query();
+
+        // Scope to current Shopee environment
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $query->where('environment', $env);
 
         if ($shopId !== null) {
             $query->where('shop_id', $shopId);
@@ -42,17 +45,24 @@ class ShopeeTokenManager
         $attributes = array_merge(
             $this->mapTokenAttributes($payload),
             [
+                'environment' => config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production'),
                 'shop_id' => $resolvedShopId,
                 'main_account_id' => $resolvedMainAccountId,
                 'authorization_code' => $authorizationCode ?? Arr::get($payload, 'code'),
             ]
         );
 
+        // Upsert key: prefer (env, shop_id) when shop_id present; else (env, main_account_id)
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $upsertKeys = ['environment' => $env];
+        if ($resolvedShopId !== null) {
+            $upsertKeys['shop_id'] = $resolvedShopId;
+        } else {
+            $upsertKeys['main_account_id'] = $resolvedMainAccountId;
+        }
+
         $token = ShopeeToken::query()->updateOrCreate(
-            [
-                'shop_id' => $resolvedShopId,
-                'main_account_id' => $resolvedMainAccountId,
-            ],
+            $upsertKeys,
             $attributes
         );
 
@@ -75,7 +85,11 @@ class ShopeeTokenManager
         );
 
         if (isset($response['error']) && $response['error']) {
-            throw new RuntimeException(sprintf("Failed to refresh Shopee token: %s (%s)", $response['message'] ?? 'unknown error', $response['error']));
+            throw new RuntimeException(sprintf(
+                'Failed to refresh Shopee token: %s (%s)',
+                $response['message'] ?? 'unknown error',
+                $response['error']
+            ));
         }
 
         $token->fill($this->mapTokenAttributes($response));

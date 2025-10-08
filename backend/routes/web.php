@@ -22,6 +22,9 @@ Route::match(['get', 'post'], '/admin/shopee/diagnostics', [ShopeeDiagnosticsCon
 Route::get('/admin/orders', ShopeeOrderDashboardController::class)
     ->name('admin.orders.index'); // TODO: protect with authentication before production
 
+Route::post('/admin/orders/sync', [ShopeeOrderDashboardController::class, 'sync'])
+    ->name('admin.orders.sync'); // TODO: protect with authentication before production
+
 Route::get('/admin/orders/{order_sn}', ShopeeOrderDetailController::class)
     ->name('admin.orders.show'); // TODO: protect with authentication before production
 
@@ -46,6 +49,8 @@ Route::get('/admin/escrow', ShopeeEscrowDashboardController::class)
 Route::get('/admin/items', ShopeeItemDashboardController::class)
     ->name('admin.items.index'); // TODO: protect with authentication before production
 
+Route::post('/admin/items/sync-run', [ShopeeItemDashboardController::class, 'sync'])
+    ->name('admin.items.sync'); // TODO: protect with authentication before production
 Route::get('/admin/items/{item_id}', ShopeeItemDetailController::class)
     ->name('admin.items.show'); // TODO: protect with authentication before production
 

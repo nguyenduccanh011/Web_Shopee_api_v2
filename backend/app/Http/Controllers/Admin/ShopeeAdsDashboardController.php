@@ -24,7 +24,8 @@ class ShopeeAdsDashboardController extends Controller
     public function index(Request $request): View
     {
         $activeShopId = $this->shopContext->getActiveShopId();
-        $shops = $this->shopManager->listShops();
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $shops = $this->shopManager->listShopsByEnvironment($env);
 
         $days = (int) ($request->input('performance_days', 14));
         $hourlyDate = $this->parseDateOrDefault($request->input('hourly_date'), CarbonImmutable::now()->subDay());

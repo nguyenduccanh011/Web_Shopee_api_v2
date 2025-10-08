@@ -1,4 +1,4 @@
-ï»¿# Web Shopee API v2
+# Web Shopee API v2
 
 Internal tool for syncing data from Shopee and generating lightweight operational reports while remaining deployable on shared hosting.
 
@@ -10,7 +10,7 @@ Internal tool for syncing data from Shopee and generating lightweight operationa
 - `TODO for confirmations`: record open questions with TODO markers so they are tracked explicitly.
 - `Living documentation`: update the files under `docs/` whenever behavior or assumptions change.
 - `Vietnamese communication, English docs`: converse in Vietnamese while keeping repository documentation in English (ASCII friendly).
-- `Post-completion follow-ups`: after completing any task, propose 3â€“5 next tasks and only move approved items to the shared list in `docs/todo.md` (see `docs/workflow.md` â€“ TODO/planning protocol).
+- `Post-completion follow-ups`: after completing any task, propose 3–5 next tasks and only move approved items to the shared list in `docs/todo.md` (see `docs/workflow.md` – TODO/planning protocol).
 
 ## Documentation Map
 - `docs/workflow.md`: hands-on development process and conventions.
@@ -41,14 +41,16 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
 4. Execute `php artisan migrate` from the `backend/` directory to create the Shopee token, order, item, and package tables.
 5. Execute `php artisan serve` from the `backend/` directory to verify the skeleton boots (optional).
 
-## Deployment Notes
-This application is designed for shared hosting environments. Key considerations for deployment include:
-- **PHP Version:** Ensure your hosting environment supports PHP 8.2 or higher.
-- **Composer:** While `composer.phar` is included for dependency management, ensure Composer is available or use the provided `composer.phar` script.
-- **Database:** The default database is SQLite. If using MySQL/MariaDB, update the `DB_` variables in `.env`.
-- **File Permissions:** Ensure the `storage` and `bootstrap/cache` directories are writable by the web server.
-- **Cron Jobs:** For scheduled tasks (e.g., data fetching), configure cron jobs to run Artisan commands. Refer to `backend/app/Console/Commands/` for available commands.
-- **Shared Hosting Specifics:** Consult your hosting provider's documentation for details on running Artisan commands and managing cron jobs.
+
+
+## Shopee Environments (Sandbox vs Production)
+- Toggle via .env using SHOPEE_ENV with values sandbox or production.
+- Provide credentials for both profiles using profile-specific vars:
+  - Sandbox: SHOPEE_PARTNER_ID_SANDBOX, SHOPEE_PARTNER_KEY_SANDBOX, SHOPEE_SHOP_ID_SANDBOX, SHOPEE_MAIN_ACCOUNT_ID_SANDBOX, SHOPEE_REDIRECT_URL_SANDBOX
+  - Production: SHOPEE_PARTNER_ID_PRODUCTION, SHOPEE_PARTNER_KEY_PRODUCTION, SHOPEE_SHOP_ID_PRODUCTION, SHOPEE_MAIN_ACCOUNT_ID_PRODUCTION, SHOPEE_REDIRECT_URL_PRODUCTION
+- Fallback: generic keys (SHOPEE_PARTNER_ID, etc.) remain supported. Legacy SHOPEE_USE_SANDBOX=true|false still works if SHOPEE_ENV is not set.
+- After changing env, run php artisan config:clear in ackend/ to reload config.
+- Re-authorize per environment (auth URL and tokens are not shared across sandbox/production).
 
 ## Shopee CLI utilities
 - `php artisan shopee:auth-link [--redirect=...]`: output the authorization URL to share with the seller. Uses `SHOPEE_REDIRECT_URL` when the option is omitted.

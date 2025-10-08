@@ -21,11 +21,12 @@ class ShopeeEscrowDashboardController extends Controller
         $defaultTo = CarbonImmutable::now()->endOfDay();
         $defaultFrom = $defaultTo->subDays(7)->startOfDay();
 
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
         return view('admin.escrow.index', [
             'defaultFrom' => $defaultFrom->toDateString(),
             'defaultTo' => $defaultTo->toDateString(),
             'apiBaseUrl' => url('/api/escrow/payouts'),
-            'shops' => $this->shopManager->listShops(),
+            'shops' => $this->shopManager->listShopsByEnvironment($env),
             'activeShopId' => $this->shopContext->getActiveShopId(),
         ]);
     }

@@ -22,6 +22,40 @@ class ShopeeAuthController extends Controller
     {
         $expectsJson = $request->expectsJson() || $request->wantsJson();
 
+        // Allow environment selection via redirect query param
+        $requestedEnv = $request->query('env');
+        if (in_array($requestedEnv, ['sandbox', 'production'], true)) {
+            config([
+                'shopee.env' => $requestedEnv,
+                'shopee.use_sandbox' => $requestedEnv === 'sandbox',
+            ]);
+            // Load DB-stored credentials for this env if present
+            try {
+                $conf = \App\Models\ShopeeConfig::query()->where('environment', $requestedEnv)->first();
+                if ($conf) {
+                    $overrides = [];
+                    if (!empty($conf->partner_id)) {
+                        $overrides['shopee.partner_id'] = $conf->partner_id;
+                    }
+                    if (!empty($conf->partner_key_encrypted)) {
+                        try {
+                            $overrides['shopee.partner_key'] = \Illuminate\Support\Facades\Crypt::decryptString($conf->partner_key_encrypted);
+                        } catch (\Throwable) {
+                            // ignore decrypt error
+                        }
+                    }
+                    if (!empty($conf->redirect_url)) {
+                        $overrides['shopee.redirect_url'] = $conf->redirect_url;
+                    }
+                    if (!empty($overrides)) {
+                        config($overrides);
+                    }
+                }
+            } catch (\Throwable) {
+                // ignore
+            }
+        }
+
         $code = $request->query('code');
 
         if (! $code) {
@@ -43,6 +77,15 @@ class ShopeeAuthController extends Controller
         $response = $this->client->exchangeToken($code, $shopId, $mainAccountId);
 
         if (! empty($response['error'])) {
+            \Log::warning('Shopee token exchange failed', [
+                'env' => config('shopee.env'),
+                'use_sandbox' => config('shopee.use_sandbox'),
+                'partner_id_tail' => substr((string) config('shopee.partner_id'), -4),
+                'redirect_url' => config('shopee.redirect_url'),
+                'shop_id' => $shopId,
+                'main_account_id' => $mainAccountId,
+                'response' => $response,
+            ]);
             if ($expectsJson) {
                 return response()->json([
                     'message' => 'Unable to exchange token.',

@@ -21,10 +21,12 @@ class ShopeeShopController extends Controller
 
     public function index(): View
     {
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
         return view('admin.shops.index', [
-            'shops' => $this->shopManager->listShops(),
+            'shops' => $this->shopManager->listShopsByEnvironment($env),
             'activeShopId' => $this->shopContext->getActiveShopId(),
             'redirectUrl' => config('shopee.redirect_url'),
+            'currentEnv' => $env,
         ]);
     }
 

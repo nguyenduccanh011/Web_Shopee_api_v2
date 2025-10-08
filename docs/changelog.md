@@ -1,6 +1,19 @@
 # Documentation Changelog
 
+## 2025-10-08
+- Persist Shopee ENV per session via middleware and add ENV selector in top bar; API group also supports `?env=`.
+- Filter shop selectors across admin pages by current ENV.
+- Orders dashboard: add "Sync orders to DB" action that runs the internal CLI with current filters and active shop.
+- Items dashboard: add "Sync inventory" action that runs the internal CLI with current filters and active shop; toggle for including extra metrics.
+- Order detail: fix escrow calls to pass `shop_id` and `env`, and surface Shopee error messages in UI.
+- Diagnostics and admin pages now keep shop/ENV consistent across requests.
+
 ## 2025-10-07
+- Added troubleshooting guide (`docs/troubleshooting.md`) covering ENV selection, token exchange failures, Blade parse errors, duplicates, and cache clears.
+- Added environment profiles for Shopee (sandbox/production):
+  - Config supports `SHOPEE_ENV` toggle and profile-specific vars (e.g., `SHOPEE_PARTNER_ID_SANDBOX` / `_PRODUCTION`).
+  - `shopee_tokens` table now includes `environment` and unique key spans `(environment, shop_id, main_account_id)`.
+  - Admin layout shows current environment; Diagnostics page allows per-request environment switching and generates auth links accordingly.
 - Ads dashboard: added daily performance summary metrics (impressions, clicks, CTR, expense, CPC, GMV, ROAS, orders, items) and last-N-days filter.
 - Wired daily performance sync action in admin to use existing service and display results in a sortable table.
 - No API surface change; persists to `shopee_ads_daily_performances` and reuses existing Shopee client `get_all_cpc_ads_daily_performance`.

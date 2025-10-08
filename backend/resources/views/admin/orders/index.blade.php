@@ -48,6 +48,12 @@
 @section('content')
 <div class="page">
         <h1>Shopee Orders Dashboard</h1>
+        @if(session('status'))
+            @php($status = session('status'))
+            <div class="card" style="background: {{ ($status['success'] ?? false) ? '#dcfce7' : '#fee2e2' }}; color: {{ ($status['success'] ?? false) ? '#166534' : '#991b1b' }};">
+                {{ $status['message'] ?? '' }}
+            </div>
+        @endif
         <div class="card">
             <h2>Shop selector</h2>
             <form method="POST" action="{{ route('admin.shopee.shops.switch') }}" style="display:flex; gap:12px; align-items:center;">
@@ -105,7 +111,15 @@
             <div class="card">
                 <div class="toolbar">
                     <div class="summary" id="result-summary">Showing 0 orders</div>
-                    <div class="pagination">
+                    <div class="pagination" style="align-items:center; gap:12px;">
+                        <form method="POST" action="{{ route('admin.orders.sync') }}" id="sync-form" style="display:inline-flex; gap:8px; align-items:center;">
+                            @csrf
+                            <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                            <input type="hidden" name="status" id="sync-status" value="">
+                            <input type="hidden" name="from" id="sync-from" value="{{ $defaultFrom }}">
+                            <input type="hidden" name="to" id="sync-to" value="{{ $defaultTo }}">
+                            <button type="submit" class="secondary">Sync orders to DB</button>
+                        </form>
                         <button type="button" id="prev-page" class="secondary" disabled>&larr; Prev</button>
                         <button type="button" id="next-page" class="secondary" disabled>Next &rarr;</button>
                     </div>
@@ -151,6 +165,7 @@
 @push('scripts')
 <script>
 const ordersApi = "{{ $apiBaseUrl }}";
+const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production') }}";
 const orderDetailBase = "{{ $detailBaseUrl }}";
         const activeShopId = {{ $activeShopId ?? "null" }};
         const shopField = document.querySelector("input[name='shop_id']");
@@ -159,6 +174,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             shopField.value = activeShopId;
         }
         const filtersForm = document.getElementById('order-filters');
+        const syncForm = document.getElementById('sync-form');
         const ordersBody = document.getElementById('orders-body');
         const resultSummary = document.getElementById('result-summary');
         const prevButton = document.getElementById('prev-page');
@@ -201,9 +217,30 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             } else if (activeShopId !== null) {
                 params.set('shop_id', activeShopId);
             }
+            params.set('env', currentEnv);
             params.set('page', page);
             return params;
         }
+
+        // Keep sync form hidden inputs aligned with filters
+        function syncSyncForm() {
+            if (!syncForm) return;
+            const status = document.getElementById('status');
+            const from = document.getElementById('from');
+            const to = document.getElementById('to');
+            const syncStatus = document.getElementById('sync-status');
+            const syncFrom = document.getElementById('sync-from');
+            const syncTo = document.getElementById('sync-to');
+            if (syncStatus) syncStatus.value = status && status.value ? status.value : '';
+            if (syncFrom) syncFrom.value = from && from.value ? from.value : '';
+            if (syncTo) syncTo.value = to && to.value ? to.value : '';
+        }
+
+        ['status','from','to'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', syncSyncForm);
+        });
+        syncSyncForm();
 
         async function fetchOrders(page = 1) {
             showLoading(true);
@@ -376,8 +413,11 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             setEscrowLoading(orderSn);
 
             try {
-                const escrowShopParam = (shopField && shopField.value !== '') ? `?shop_id=${encodeURIComponent(shopField.value)}` : (activeShopId !== null ? `?shop_id=${activeShopId}` : '');
-                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}/escrow${escrowShopParam}`, { headers: { Accept: 'application/json' } });
+                const escrowParams = new URLSearchParams();
+                const sid = (shopField && shopField.value !== '') ? shopField.value : (activeShopId !== null ? activeShopId : '');
+                if (sid) escrowParams.set('shop_id', sid);
+                escrowParams.set('env', currentEnv);
+                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}/escrow?${escrowParams.toString()}`, { headers: { Accept: 'application/json' } });
 
                 if (!response.ok) {
                     let errorMessage = 'Unable to load escrow detail (' + response.status + ')';
@@ -407,8 +447,12 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             detailTarget.textContent = 'Loading detail...';
 
             try {
-                const detailShopParam = (shopField && shopField.value !== '') ? `&shop_id=${encodeURIComponent(shopField.value)}` : (activeShopId !== null ? `&shop_id=${activeShopId}` : '');
-                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}?include=payload${detailShopParam}`, { headers: { Accept: 'application/json' } });
+                const detailParams = new URLSearchParams();
+                detailParams.set('include', 'payload');
+                const sid2 = (shopField && shopField.value !== '') ? shopField.value : (activeShopId !== null ? activeShopId : '');
+                if (sid2) detailParams.set('shop_id', sid2);
+                detailParams.set('env', currentEnv);
+                const response = await fetch(`${ordersApi}/${encodeURIComponent(orderSn)}?${detailParams.toString()}`, { headers: { Accept: 'application/json' } });
 
                 if (!response.ok) {
                     throw new Error(`Unable to load detail (${response.status})`);

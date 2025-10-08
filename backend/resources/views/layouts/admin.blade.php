@@ -267,8 +267,17 @@
                 <div class="topbar-heading">
                     <h1>@yield('title', 'Dashboard')</h1>
                     <span class="topbar-meta">{{ now()->format('d/m/Y H:i') }}</span>
+                    @php($env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production'))
+                    <span class="topbar-meta">Shopee ENV: <strong style="color: {{ $env === 'sandbox' ? '#ea580c' : '#16a34a' }}">{{ strtoupper($env) }}</strong></span>
                 </div>
                 <div class="topbar-controls">
+                    <form method="GET" action="{{ url()->current() }}" style="display:inline-flex; align-items:center; gap:8px;">
+                        <label for="env-select" class="topbar-meta">ENV</label>
+                        <select id="env-select" name="env" onchange="this.form.submit()" aria-label="Select environment">
+                            <option value="sandbox" {{ $env === 'sandbox' ? 'selected' : '' }}>SANDBOX</option>
+                            <option value="production" {{ $env === 'production' ? 'selected' : '' }}>PRODUCTION</option>
+                        </select>
+                    </form>
                     @if(isset($layoutShops) && $layoutShops->isNotEmpty())
                         <form method="POST" action="{{ route('admin.shopee.shops.switch') }}" class="topbar-shop-form">
                             @csrf

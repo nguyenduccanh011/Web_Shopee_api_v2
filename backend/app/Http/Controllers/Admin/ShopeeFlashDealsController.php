@@ -27,7 +27,8 @@ class ShopeeFlashDealsController extends Controller
     public function index(Request $request): View
     {
         $activeShopId = $this->shopContext->getActiveShopId();
-        $shops = $this->shopManager->listShops();
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $shops = $this->shopManager->listShopsByEnvironment($env);
 
         [$from, $to] = $this->resolveDateRange(
             $request->input('from'),

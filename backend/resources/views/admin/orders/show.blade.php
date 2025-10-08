@@ -146,6 +146,8 @@
 <script>
 const apiBase = "{{ $apiBaseUrl }}";
 const orderSn = @json($orderSn);
+const activeShopId = @json($activeShopId);
+const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production') }}";
 let showPayload = false;
 
 const fmtCurrency = (v, c) => (v == null ? '-' : new Intl.NumberFormat(undefined, { style: 'currency', currency: c || 'VND', maximumFractionDigits: 2 }).format(v));
@@ -219,8 +221,18 @@ async function loadEscrow() {
     const st = document.getElementById('escrow-status');
     st.textContent = 'Loading escrow...';
     try {
-        const res = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}/escrow`, { headers: { Accept: 'application/json' } });
-        if (!res.ok) throw new Error(`Escrow request failed (${res.status})`);
+        const params = new URLSearchParams();
+        if (activeShopId !== null && activeShopId !== undefined) params.set('shop_id', activeShopId);
+        params.set('env', currentEnv);
+        const res = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}/escrow?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (!res.ok) {
+            let msg = `Escrow request failed (${res.status})`;
+            try {
+                const err = await res.json();
+                if (err && err.message) msg = err.message;
+            } catch (_) {}
+            throw new Error(msg);
+        }
         const data = await res.json();
         const escrow = data.escrow || {};
         const s = escrow.order_income || {};
@@ -244,10 +256,10 @@ async function loadEscrow() {
 }
 
 document.getElementById('refresh-btn').addEventListener('click', (e) => { e.preventDefault(); loadOrder(); loadEscrow(); });
-document.getElementById('toggle-payload').addEventListener('click', (e) => {
-    e.preventDefault();
-    showPayload = !showPayload; loadOrder();
-});
+  document.getElementById('toggle-payload').addEventListener('click', (e) => {
+      e.preventDefault();
+      showPayload = !showPayload; loadOrder();
+  });
 
 // initial
 loadOrder();

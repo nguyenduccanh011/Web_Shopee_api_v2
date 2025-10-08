@@ -20,12 +20,12 @@ class ShopeeOrderDetailController extends Controller
     {
         $activeShopId = $this->shopContext->getActiveShopId();
 
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
         return view('admin.orders.show', [
             'orderSn' => $order_sn,
             'apiBaseUrl' => url('/api/orders'),
-            'shops' => $this->shopManager->listShops(),
+            'shops' => $this->shopManager->listShopsByEnvironment($env),
             'activeShopId' => $activeShopId,
         ]);
     }
 }
-

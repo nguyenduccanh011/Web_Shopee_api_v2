@@ -25,7 +25,9 @@ class OrderEscrowController extends Controller
         }
 
         try {
-            $payload = $this->escrowService->fetch($orderSn);
+            $shopId = $request->query('shop_id');
+            $shopId = $shopId !== null && $shopId !== '' ? (int) $shopId : null;
+            $payload = $this->escrowService->fetch($orderSn, $shopId);
         } catch (RuntimeException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),

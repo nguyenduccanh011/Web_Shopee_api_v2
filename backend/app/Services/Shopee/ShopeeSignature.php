@@ -8,15 +8,12 @@ class ShopeeSignature
     public const CONTEXT_SHOP_ID = 'shop_id';
     public const CONTEXT_MERCHANT_ID = 'merchant_id';
 
-    public function __construct(private readonly string $partnerKey)
-    {
-    }
-
     public function generate(string $path, int $timestamp, array $context = []): string
     {
         $baseString = $this->buildBaseString($path, $timestamp, $context);
 
-        return hash_hmac('sha256', $baseString, $this->partnerKey);
+        $partnerKey = (string) config('shopee.partner_key');
+        return hash_hmac('sha256', $baseString, $partnerKey);
     }
 
     private function buildBaseString(string $path, int $timestamp, array $context): string

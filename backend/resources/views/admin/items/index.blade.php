@@ -33,6 +33,12 @@ tbody tr:hover { background: #f9fafb; }
 @section('content')
 <div class="page">
     <h1>Shopee Items Dashboard</h1>
+    @if(session('status'))
+        @php($status = session('status'))
+        <div class="card" style="background: {{ ($status['success'] ?? false) ? '#dcfce7' : '#fee2e2' }}; color: {{ ($status['success'] ?? false) ? '#166534' : '#991b1b' }};">
+            {{ $status['message'] ?? '' }}
+        </div>
+    @endif
 
     <div class="card">
         <h2>Shop selector</h2>
@@ -95,7 +101,19 @@ tbody tr:hover { background: #f9fafb; }
 
         <div class="toolbar">
             <div class="summary" id="result-summary">0 sản phẩm</div>
-            <div class="pagination">
+            <div class="pagination" style="align-items:center; gap:12px;">
+                <form method="POST" action="{{ route('admin.items.sync') }}" id="sync-form" style="display:inline-flex; gap:8px; align-items:center;">
+                    @csrf
+                    <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                    <input type="hidden" name="status" id="sync-status" value="">
+                    <input type="hidden" name="from" id="sync-from" value="{{ $defaultFrom }}">
+                    <input type="hidden" name="to" id="sync-to" value="{{ $defaultTo }}">
+                    <label style="display:inline-flex; gap:6px; align-items:center; font-size:12px; color:#4b5563;">
+                        <input type="checkbox" name="include_extra" id="sync-include-extra" checked>
+                        Include extra metrics
+                    </label>
+                    <button type="submit">Sync inventory</button>
+                </form>
                 <button id="prev-page" disabled>Prev</button>
                 <button id="next-page" disabled>Next</button>
             </div>
@@ -122,12 +140,14 @@ tbody tr:hover { background: #f9fafb; }
 @push('scripts')
 <script>
 const itemsApi = "{{ $apiBaseUrl }}";
+const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production') }}";
 const activeShopId = {{ $activeShopId ?? "null" }};
 const shopField = document.querySelector("input[name='shop_id']");
 if (shopField && activeShopId !== null) { shopField.value = activeShopId; }
 
 const filtersForm = document.getElementById('item-filters');
 const itemsBody = document.getElementById('items-body');
+const syncForm = document.getElementById('sync-form');
 const resultSummary = document.getElementById('result-summary');
 const prevButton = document.getElementById('prev-page');
 const nextButton = document.getElementById('next-page');
@@ -145,6 +165,7 @@ function buildParams(page = 1) {
     if (value !== null && value !== '') params.append(key, value);
   });
   if (shopField && shopField.value !== '') params.set('shop_id', shopField.value);
+  params.set('env', currentEnv);
   params.set('page', String(page));
   return params;
 }
@@ -220,8 +241,24 @@ resetFilters.addEventListener('click', () => {
   load(1);
 });
 
+// Keep sync form inputs aligned with filters
+function syncSyncForm() {
+  if (!syncForm) return;
+  const statusEl = document.getElementById('status');
+  const fromEl = document.getElementById('from');
+  const toEl = document.getElementById('to');
+  const syncStatus = document.getElementById('sync-status');
+  const syncFrom = document.getElementById('sync-from');
+  const syncTo = document.getElementById('sync-to');
+  if (syncStatus) syncStatus.value = statusEl && statusEl.value ? statusEl.value : '';
+  if (syncFrom) syncFrom.value = fromEl && fromEl.value ? fromEl.value : '';
+  if (syncTo) syncTo.value = toEl && toEl.value ? toEl.value : '';
+}
+
+['status','from','to'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncSyncForm); });
+syncSyncForm();
+
 // Initial load
 load(1);
 </script>
 @endpush
-

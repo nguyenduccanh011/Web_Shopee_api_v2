@@ -3,6 +3,7 @@
 namespace App\Services\Shopee;
 
 use App\Models\ShopeeShop;
+use App\Models\ShopeeToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 
@@ -42,5 +43,21 @@ class ShopeeShopManager
     public function listShops()
     {
         return ShopeeShop::query()->orderBy('name')->orderBy('shop_id')->get();
+    }
+
+    public function listShopsByEnvironment(string $environment)
+    {
+        $env = strtolower($environment) === 'sandbox' ? 'sandbox' : 'production';
+
+        return ShopeeShop::query()
+            ->whereIn('shop_id', function ($q) use ($env) {
+                $q->select('shop_id')
+                    ->from((new ShopeeToken())->getTable())
+                    ->where('environment', $env)
+                    ->whereNotNull('shop_id');
+            })
+            ->orderBy('name')
+            ->orderBy('shop_id')
+            ->get();
     }
 }

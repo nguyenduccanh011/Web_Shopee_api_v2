@@ -13,6 +13,7 @@ class ShopeeToken extends Model
     use HasFactory;
 
     protected $fillable = [
+        'environment',
         'shop_id',
         'main_account_id',
         'access_token',
@@ -24,6 +25,7 @@ class ShopeeToken extends Model
     ];
 
     protected $casts = [
+        'environment' => 'string',
         'shop_id' => 'integer',
         'main_account_id' => 'integer',
         'access_token_expires_at' => 'datetime',

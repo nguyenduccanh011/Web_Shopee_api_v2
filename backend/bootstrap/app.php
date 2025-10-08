@@ -12,7 +12,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Persist Shopee environment selection across requests
+        // - In 'web' group: session-backed persistence
+        // - In 'api' group: allow explicit `?env=` on requests
+        $middleware->appendToGroup('web', \App\Http\Middleware\SetShopeeEnvironment::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\SetShopeeEnvironment::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
