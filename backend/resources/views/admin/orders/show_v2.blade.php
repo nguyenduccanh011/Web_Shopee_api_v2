@@ -292,7 +292,8 @@ async function loadEscrow() {
         params.set('env', currentEnv);
         const res = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}/escrow?${params.toString()}`, { headers: { Accept: 'application/json' } });
         if (!res.ok) throw new Error('Escrow not available');
-        const escrow = await res.json();
+        const data = await res.json();
+        const escrow = data.escrow || {};
 
         const s = escrow.order_income || {};
         const sellerKV = [
@@ -411,4 +412,3 @@ loadEscrow();
 loadTracking();
 </script>
 @endpush
-
