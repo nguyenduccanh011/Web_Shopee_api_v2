@@ -58,6 +58,8 @@
     /* Emphasize total row: label and value both bold + dark */
     .rv-total .lab, .rv-total .val { font-weight: 700; color: #111827; }
     .final-card .amount { font-size: 24px; font-weight: 800; color: #ef4444; text-align: right; }
+    .final-grid { display: grid; grid-template-columns: 7fr 3fr; align-items: baseline; gap: 8px; }
+    .final-grid .lab { font-size: 16px; font-weight: 700; color: #111827; }
 </style>
 @endpush
 
@@ -178,8 +180,10 @@
 
             <div class="card final-card">
                 <div class="section" style="margin-top:0;">
-                    <h2>Số tiền cuối cùng</h2>
-                    <div id="final-amount" class="amount">-</div>
+                    <div class="final-grid">
+                        <div class="lab">Số tiền cuối cùng</div>
+                        <div id="final-amount" class="amount">-</div>
+                    </div>
                 </div>
             </div>
 
