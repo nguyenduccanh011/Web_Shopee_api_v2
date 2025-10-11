@@ -162,7 +162,7 @@
         </div>
 
         <div class="right">
-            <div class="card sticky">
+            <div class="card">
                 <div class="section" style="margin-top:0;">
                     <div class="toolbar" style="margin:0;">
                         <h2 style="margin:0;">Chi tiết doanh thu</h2>
