@@ -47,7 +47,8 @@
     .link { color:#2563eb; text-decoration:none; font-size:12px; }
     .link:hover { text-decoration:underline; }
     /* Revenue block */
-    .kv-revenue { grid-template-columns: 1fr 180px; }
+    /* Make revenue label/value columns 2/3 vs 1/3 */
+    .kv-revenue { grid-template-columns: 2fr 1fr; }
     .kv-revenue .val { text-align: right; }
     .rv-row.small .lab { font-size: 12px; color:#6b7280; }
     .rv-row.small .val { font-size: 12px; color:#6b7280; }
