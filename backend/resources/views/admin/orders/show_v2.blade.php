@@ -330,9 +330,104 @@ async function loadEscrow() {
     } catch (e) {
         setHtml('kv-revenue', '');
     }
-}
+  }
 
-async function loadTracking() {
+  // Detailed escrow override to keep legacy breakdown rows
+  async function loadEscrow() {
+      const el = document.getElementById('kv-revenue');
+      try {
+          const params = new URLSearchParams();
+          if (activeShopId !== null && activeShopId !== undefined) params.set('shop_id', activeShopId);
+          params.set('env', currentEnv);
+          const res = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}/escrow?${params.toString()}`, { headers: { Accept: 'application/json' } });
+          if (!res.ok) {
+              let msg = `Escrow request failed (${res.status})`;
+              try { const err = await res.json(); if (err && err.message) msg = err.message; } catch (_) {}
+              throw new Error(msg);
+          }
+          const data = await res.json();
+          const escrow = data.escrow || {};
+          const s = escrow.order_income || {};
+          const bpay = escrow.buyer_payment_info || {};
+
+          const tongTienSp = s.order_discounted_price ?? null;
+          const tongPhiVC_UocTinh = s.final_shipping_fee ?? null;
+          const phiVcNguoiMuaTra = s.buyer_paid_shipping_fee ?? null;
+          const phiVcUocTinh = s.estimated_shipping_fee ?? null;
+          const troGiaShopeeUocTinh = (s.shopee_shipping_rebate != null && !isNaN(Number(s.shopee_shipping_rebate))) ? -Math.abs(Number(s.shopee_shipping_rebate)) : null;
+          const maGiamGiaShop = (s.seller_voucher_code && s.seller_voucher_code.length ? s.seller_voucher_code.join(', ') : (bpay.seller_voucher_code || ''));
+          const triGiaVoucherShop = s.voucher_from_seller ?? bpay.seller_voucher ?? null;
+          const phiCoDinh = s.service_fee ?? null;
+          const phiDichVu = s.commission_fee ?? null;
+          const phiThanhToan = (s.seller_transaction_fee ?? 0) + (s.credit_card_transaction_fee ?? 0);
+          const tongPhuPhi = (Number(phiCoDinh||0) + Number(phiDichVu||0) + Number(phiThanhToan||0)) || null;
+          const tongPhuDichVuGTGT_NguoiMua = bpay.total_tax_and_fees_amount ?? null;
+          const doanhThuUocTinh = s.escrow_amount_after_adjustment ?? s.escrow_amount ?? null;
+
+          const rows = [];
+          const add = (label, value, kind='bold') => {
+              const isSmall = kind === 'sub';
+              const isTotal = kind === 'highlight';
+              const cls = ['rv-row'];
+              if (isSmall) cls.push('small');
+              if (isTotal) cls.push('rv-total');
+              rows.push(`<div class=\"lab ${isSmall?'small muted':'muted'} ${cls.join(' ')}\">${label}</div>`+
+                        `<div class=\"val ${isSmall?'small':''} ${cls.join(' ')}\">${value ?? '-'}</div>`);
+          };
+          add('Tổng tiền sản phẩm', fmtNumber(tongTienSp), 'bold');
+          add('Tổng phí vận chuyển ước tính', fmtNumber(tongPhiVC_UocTinh), 'bold');
+          add('Phí vận chuyển Người mua trả', fmtNumber(phiVcNguoiMuaTra), 'sub');
+          add('Phí vận chuyển ước tính', fmtNumber(phiVcUocTinh), 'sub');
+          add('Phí vận chuyển được trợ giá từ Shopee (ước tính)', fmtNumber(troGiaShopeeUocTinh), 'sub');
+          add('Trợ giá', fmtNumber(triGiaVoucherShop), 'bold');
+          if (maGiamGiaShop) add(`Mã giảm giá của shop (${maGiamGiaShop})`, fmtNumber(triGiaVoucherShop), 'sub');
+          add('Phụ phí', fmtNumber(tongPhuPhi), 'bold');
+          add('Phí cố định', fmtNumber(phiCoDinh), 'sub');
+          add('Phí Dịch Vụ', fmtNumber(phiDichVu), 'sub');
+          add('Phí thanh toán', fmtNumber(phiThanhToan), 'sub');
+          add('Tổng phụ dịch vụ giá trị gia tăng cho người mua', fmtNumber(tongPhuDichVuGTGT_NguoiMua), 'bold');
+          add('Doanh thu đơn hàng ước tính', `<span>${fmtNumber(doanhThuUocTinh)}</span>`, 'highlight');
+
+          el.innerHTML = rows.join('');
+
+          const rvToggle = document.getElementById('rv-toggle');
+          const applyCollapse = (collapsed) => {
+              const nodes = el.querySelectorAll('.rv-row');
+              nodes.forEach(n => {
+                  const isTotal = n.classList.contains('rv-total');
+                  n.style.display = (!collapsed || isTotal) ? '' : 'none';
+              });
+              if (rvToggle) rvToggle.textContent = collapsed ? 'Hiện chi tiết doanh thu' : 'Ẩn chi tiết doanh thu';
+          };
+          if (rvToggle) {
+              rvToggle.style.display = '';
+              rvToggle.dataset.collapsed = 'false';
+              rvToggle.onclick = (e) => { e.preventDefault(); const c = rvToggle.dataset.collapsed === 'true'; applyCollapse(!c); rvToggle.dataset.collapsed = (!c).toString(); };
+              applyCollapse(false);
+          }
+
+          const finalKV = [
+              ['Tổng phụ dịch vụ giá trị gia tăng cho người mua', fmtNumber(tongPhuDichVuGTGT_NguoiMua)],
+              ['Doanh thu đơn hàng ước tính', `<strong>${fmtNumber(doanhThuUocTinh)}</strong>`],
+          ];
+          setHtml('kv-final', finalKV.map(([k,v]) => `<div class=\"muted\">${k}</div><div>${v ?? '-'}</div>`).join(''));
+
+          const buyerKV = [
+              ['Giá sản phẩm', fmtNumber(bpay.merchant_subtotal ?? s.order_discounted_price)],
+              ['Phí vận chuyển Người mua trả', fmtNumber(bpay.shipping_fee ?? s.buyer_paid_shipping_fee)],
+              ['Shopee voucher', fmtNumber(bpay.shopee_voucher)],
+              ['Mã giảm giá của shop', fmtNumber(bpay.seller_voucher)],
+              ['Đã dùng Shopee Xu', fmtNumber(bpay.shopee_coins_redeemed)],
+              ['Tổng tiền thanh toán', fmtNumber(bpay.buyer_total_amount ?? s.buyer_total_amount)],
+          ];
+          setHtml('kv-buyer-payment', buyerKV.map(([k,v]) => `<div class=\"muted\">${k}</div><div>${v ?? '-'}</div>`).join(''));
+
+      } catch (e) {
+          setHtml('kv-revenue', '');
+      }
+  }
+
+  async function loadTracking() {
     try {
         const params = new URLSearchParams();
         if (activeShopId !== null && activeShopId !== undefined) params.set('shop_id', activeShopId);
