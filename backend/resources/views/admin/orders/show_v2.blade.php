@@ -116,49 +116,40 @@
                 </div>
             </x-ui.card>
 
-            <div class="card">
-                <div class="section">
-                    <h2>Thông tin thanh toán</h2>
-                    <table id="payment-items" style="margin-top:8px;">
-                        <thead>
-                            <tr>
-                                <th>STT</th>
-                                <th>Sản phẩm</th>
-                                <th>Đơn giá</th>
-                                <th>Số lượng</th>
-                                <th>Thành tiền</th>
-                            </tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-            </div>
+            <x-ui.card title="Thông tin thanh toán">
+                <table id="payment-items" style="margin-top:8px;">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Sản phẩm</th>
+                            <th>Đơn giá</th>
+                            <th>Số lượng</th>
+                            <th>Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </x-ui.card>
 
-            <div class="card">
-                <div class="section">
-                    <h2>Điều chỉnh đặt hàng</h2>
-                    <table id="adjustments-table">
-                        <thead>
-                            <tr>
-                                <th>Ngày hoàn thành</th>
-                                <th>Lý do điều chỉnh</th>
-                                <th>Số tiền thanh toán</th>
-                            </tr>
-                        </thead>
-                        <tbody><tr><td colspan="3" class="small">Chưa có dữ liệu</td></tr></tbody>
-                    </table>
-                </div>
-            </div>
+            <x-ui.card title="Điều chỉnh đặt hàng">
+                <table id="adjustments-table">
+                    <thead>
+                        <tr>
+                            <th>Ngày hoàn thành</th>
+                            <th>Lý do điều chỉnh</th>
+                            <th>Số tiền thanh toán</th>
+                        </tr>
+                    </thead>
+                    <tbody><tr><td colspan="3" class="small">Chưa có dữ liệu</td></tr></tbody>
+                </table>
+            </x-ui.card>
 
-            <div class="card">
-                <div class="section">
-                    <h2>Payload gốc</h2>
-                    <div id="payload" class="mono">(ẩn)</div>
-                    <div class="actions" style="margin-top:8px;">
-                        <button id="toggle-payload">Ẩn/Hiện payload</button>
-                    </div>
+            <x-ui.card title="Payload gốc">
+                <div id="payload" class="mono">(ẩn)</div>
+                <div class="actions" style="margin-top:8px;">
+                    <button id="toggle-payload">Ẩn/Hiện payload</button>
                 </div>
-            </div>
+            </x-ui.card>
         </div>
 
         <div class="right">
@@ -201,6 +192,15 @@ const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sand
 let showPayload = false;
 
 const fmtNumber = (v) => (v == null ? '-' : String(v));
+function fmtVND(v) {
+    if (v == null || v === '' || isNaN(Number(v))) return '-';
+    const n = Number(v);
+    const abs = Math.abs(Math.round(n));
+    const s = new Intl.NumberFormat('vi-VN').format(abs);
+    const sign = n < 0 ? '-' : '';
+    const cls = n < 0 ? 'money neg' : 'money pos';
+    return `<span class="${cls}">${sign}đ${s}</span>`;
+}
 const setText = (el, txt) => { const node = document.getElementById(el); if (node) node.textContent = txt ?? ''; };
 const setHtml = (el, html) => { const node = document.getElementById(el); if (node) node.innerHTML = html ?? ''; };
 const show = (el) => { const node = document.getElementById(el); if (node) node.style.display = ''; };
@@ -385,19 +385,19 @@ async function loadEscrow() {
             rows.push(`<div class=\"lab ${isSmall?'small muted':'muted'} ${cls.join(' ')}\">${label}</div>`+
                       `<div class=\"val ${isSmall?'small':''} ${cls.join(' ')}\">${value ?? '-'}</div>`);
         };
-          add('Tổng tiền sản phẩm', fmtNumber(tongTienSp), 'bold');
-          add('Tổng phí vận chuyển ước tính', fmtNumber(tongPhiVC_UocTinh), 'bold');
-          add('Phí vận chuyển Người mua trả', fmtNumber(phiVcNguoiMuaTra), 'sub');
-          add('Phí vận chuyển ước tính', fmtNumber(phiVcUocTinh), 'sub');
-          add('Phí vận chuyển được trợ giá từ Shopee (ước tính)', fmtNumber(troGiaShopeeUocTinh), 'sub');
-          add('Trợ giá', fmtNumber(triGiaVoucherShop), 'bold');
-          if (maGiamGiaShop) add(`Mã giảm giá của shop (${maGiamGiaShop})`, fmtNumber(triGiaVoucherShop), 'sub');
-          add('Phụ phí', fmtNumber(tongPhuPhi), 'bold');
-          add('Phí cố định', fmtNumber(phiCoDinh), 'sub');
-          add('Phí Dịch Vụ', fmtNumber(phiDichVu), 'sub');
-          add('Phí thanh toán', fmtNumber(phiThanhToan), 'sub');
-          add('Tổng phụ dịch vụ giá trị gia tăng cho người mua', fmtNumber(tongPhuDichVuGTGT_NguoiMua), 'bold');
-          add('Doanh thu đơn hàng ước tính', `<span>${fmtNumber(doanhThuUocTinh)}</span>`, 'highlight');
+        add('Tổng tiền sản phẩm', fmtVND(tongTienSp), 'bold');
+        add('Tổng phí vận chuyển ước tính', fmtVND(tongPhiVC_UocTinh), 'bold');
+        add('Phí vận chuyển Người mua trả', fmtVND(phiVcNguoiMuaTra), 'sub');
+        add('Phí vận chuyển ước tính', fmtVND(phiVcUocTinh), 'sub');
+        add('Phí vận chuyển được trợ giá từ Shopee (ước tính)', fmtVND(troGiaShopeeUocTinh), 'sub');
+        add('Trợ giá', fmtVND(triGiaVoucherShop), 'bold');
+        if (maGiamGiaShop) add(`Mã giảm giá của shop (${maGiamGiaShop})`, fmtVND(triGiaVoucherShop), 'sub');
+        add('Phụ phí', fmtVND(tongPhuPhi), 'bold');
+        add('Phí cố định', fmtVND(phiCoDinh), 'sub');
+        add('Phí Dịch Vụ', fmtVND(phiDichVu), 'sub');
+        add('Phí thanh toán', fmtVND(phiThanhToan), 'sub');
+        add('Tổng phụ dịch vụ giá trị gia tăng cho người mua', fmtVND(tongPhuDichVuGTGT_NguoiMua), 'bold');
+        add('Doanh thu đơn hàng ước tính', `<span>${fmtVND(doanhThuUocTinh)}</span>`, 'highlight');
 
           el.innerHTML = rows.join('');
 
@@ -418,16 +418,16 @@ async function loadEscrow() {
           }
 
           // Update only the highlighted final amount (no extra VAT service line)
-          setText('final-amount', fmtNumber(doanhThuUocTinh));
+          setHtml('final-amount', fmtVND(doanhThuUocTinh));
 
-          const buyerKV = [
-              ['Giá sản phẩm', fmtNumber(bpay.merchant_subtotal ?? s.order_discounted_price)],
-              ['Phí vận chuyển Người mua trả', fmtNumber(bpay.shipping_fee ?? s.buyer_paid_shipping_fee)],
-              ['Shopee voucher', fmtNumber(bpay.shopee_voucher)],
-              ['Mã giảm giá của shop', fmtNumber(bpay.seller_voucher)],
-              ['Đã dùng Shopee Xu', fmtNumber(bpay.shopee_coins_redeemed)],
-              ['Tổng tiền thanh toán', fmtNumber(bpay.buyer_total_amount ?? s.buyer_total_amount)],
-          ];
+        const buyerKV = [
+            ['Giá sản phẩm', fmtVND(bpay.merchant_subtotal ?? s.order_discounted_price)],
+            ['Phí vận chuyển Người mua trả', fmtVND(bpay.shipping_fee ?? s.buyer_paid_shipping_fee)],
+            ['Shopee voucher', fmtVND(bpay.shopee_voucher)],
+            ['Mã giảm giá của shop', fmtVND(bpay.seller_voucher)],
+            ['Đã dùng Shopee Xu', fmtVND(bpay.shopee_coins_redeemed)],
+            ['Tổng tiền thanh toán', fmtVND(bpay.buyer_total_amount ?? s.buyer_total_amount)],
+        ];
           setHtml('kv-buyer-payment', buyerKV.map(([k,v]) => `<div class=\"muted\">${k}</div><div>${v ?? '-'}</div>`).join(''));
 
       } catch (e) {
