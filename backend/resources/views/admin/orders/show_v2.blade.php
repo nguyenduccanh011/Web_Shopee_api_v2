@@ -52,6 +52,8 @@
     .rv-row.small .lab { font-size: 12px; color:#6b7280; }
     .rv-row.small .val { font-size: 12px; color:#6b7280; }
     .rv-total .val span { font-size: 18px; font-weight: 700; }
+    .rv-bold .lab, .rv-bold .val { font-weight: 600; }
+    .final-card .amount { font-size: 24px; font-weight: 800; color: #ef4444; text-align: right; }
 </style>
 @endpush
 
@@ -168,10 +170,16 @@
                     </div>
                     <div class="kv kv-revenue" id="kv-revenue"></div>
                 </div>
-                <div class="section">
+            </div>
+
+            <div class="card final-card">
+                <div class="section" style="margin-top:0;">
                     <h2>Số tiền cuối cùng</h2>
-                    <div class="kv" id="kv-final"></div>
+                    <div id="final-amount" class="amount">-</div>
                 </div>
+            </div>
+
+            <div class="card">
                 <div class="section">
                     <h2>Thanh toán của người mua</h2>
                     <div class="kv" id="kv-buyer-payment"></div>
@@ -364,16 +372,17 @@ async function loadEscrow() {
           const tongPhuDichVuGTGT_NguoiMua = bpay.total_tax_and_fees_amount ?? null;
           const doanhThuUocTinh = s.escrow_amount_after_adjustment ?? s.escrow_amount ?? null;
 
-          const rows = [];
-          const add = (label, value, kind='bold') => {
-              const isSmall = kind === 'sub';
-              const isTotal = kind === 'highlight';
-              const cls = ['rv-row'];
-              if (isSmall) cls.push('small');
-              if (isTotal) cls.push('rv-total');
-              rows.push(`<div class=\"lab ${isSmall?'small muted':'muted'} ${cls.join(' ')}\">${label}</div>`+
-                        `<div class=\"val ${isSmall?'small':''} ${cls.join(' ')}\">${value ?? '-'}</div>`);
-          };
+        const rows = [];
+        const add = (label, value, kind='bold') => {
+            const isSmall = kind === 'sub';
+            const isTotal = kind === 'highlight';
+            const cls = ['rv-row'];
+            if (isSmall) cls.push('small');
+            if (isTotal) cls.push('rv-total');
+            if (!isSmall && !isTotal) cls.push('rv-bold');
+            rows.push(`<div class=\"lab ${isSmall?'small muted':'muted'} ${cls.join(' ')}\">${label}</div>`+
+                      `<div class=\"val ${isSmall?'small':''} ${cls.join(' ')}\">${value ?? '-'}</div>`);
+        };
           add('Tổng tiền sản phẩm', fmtNumber(tongTienSp), 'bold');
           add('Tổng phí vận chuyển ước tính', fmtNumber(tongPhiVC_UocTinh), 'bold');
           add('Phí vận chuyển Người mua trả', fmtNumber(phiVcNguoiMuaTra), 'sub');
@@ -406,11 +415,8 @@ async function loadEscrow() {
               applyCollapse(false);
           }
 
-          const finalKV = [
-              ['Tổng phụ dịch vụ giá trị gia tăng cho người mua', fmtNumber(tongPhuDichVuGTGT_NguoiMua)],
-              ['Doanh thu đơn hàng ước tính', `<strong>${fmtNumber(doanhThuUocTinh)}</strong>`],
-          ];
-          setHtml('kv-final', finalKV.map(([k,v]) => `<div class=\"muted\">${k}</div><div>${v ?? '-'}</div>`).join(''));
+          // Update only the highlighted final amount (no extra VAT service line)
+          setText('final-amount', fmtNumber(doanhThuUocTinh));
 
           const buyerKV = [
               ['Giá sản phẩm', fmtNumber(bpay.merchant_subtotal ?? s.order_discounted_price)],
