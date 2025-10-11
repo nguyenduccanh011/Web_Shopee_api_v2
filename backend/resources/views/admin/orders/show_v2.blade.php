@@ -108,16 +108,13 @@
                 </div>
             </x-ui.card>
 
-            <div class="card">
-                <div class="section">
-                    <h2>Thông tin đơn hàng</h2>
-                    <div class="kv" id="kv-order"></div>
-                    <div id="first-item" style="display:flex; gap:12px; align-items:center; margin-top:8px;">
-                        <img id="first-image" src="" alt="Ảnh sản phẩm" style="width:56px; height:56px; object-fit:cover; border-radius:6px; display:none;"/>
-                        <div class="small" id="total-items"></div>
-                    </div>
+            <x-ui.card title="Thông tin đơn hàng">
+                <div class="kv" id="kv-order"></div>
+                <div id="first-item" style="display:flex; gap:12px; align-items:center; margin-top:8px;">
+                    <img id="first-image" src="" alt="Ảnh sản phẩm" style="width:56px; height:56px; object-fit:cover; border-radius:6px; display:none;"/>
+                    <div class="small" id="total-items"></div>
                 </div>
-            </div>
+            </x-ui.card>
 
             <div class="card">
                 <div class="section">
