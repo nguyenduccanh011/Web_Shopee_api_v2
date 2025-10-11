@@ -53,6 +53,8 @@
     .rv-row.small .lab { font-size: 12px; color:#6b7280; }
     .rv-row.small .val { font-size: 12px; color:#6b7280; }
     .rv-total .val span { font-size: 18px; font-weight: 700; }
+    /* Align buyer payment values to the right */
+    #kv-buyer-payment .val { text-align: right; }
     /* Bold for primary rows applied directly on each cell */
     .rv-bold { font-weight: 600; color: #111827; }
     /* Emphasize total row: label and value both bold + dark */
@@ -192,12 +194,13 @@ const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sand
 let showPayload = false;
 
 const fmtNumber = (v) => (v == null ? '-' : String(v));
-function fmtVND(v) {
+function fmtVND(v, { colorize = false } = {}) {
     if (v == null || v === '' || isNaN(Number(v))) return '-';
     const n = Number(v);
     const abs = Math.abs(Math.round(n));
     const s = new Intl.NumberFormat('vi-VN').format(abs);
     const sign = n < 0 ? '-' : '';
+    if (!colorize) return `<span class="money">${sign}đ${s}</span>`;
     const cls = n < 0 ? 'money neg' : 'money pos';
     return `<span class="${cls}">${sign}đ${s}</span>`;
 }
@@ -428,7 +431,7 @@ async function loadEscrow() {
             ['Đã dùng Shopee Xu', fmtVND(bpay.shopee_coins_redeemed)],
             ['Tổng tiền thanh toán', fmtVND(bpay.buyer_total_amount ?? s.buyer_total_amount)],
         ];
-          setHtml('kv-buyer-payment', buyerKV.map(([k,v]) => `<div class=\"muted\">${k}</div><div>${v ?? '-'}</div>`).join(''));
+          setHtml('kv-buyer-payment', buyerKV.map(([k,v]) => `<div class=\"muted\">${k}</div><div class=\"val\">${v ?? '-'}</div>`).join(''));
 
       } catch (e) {
           setHtml('kv-revenue', '');
