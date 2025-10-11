@@ -53,7 +53,8 @@
     .rv-row.small .lab { font-size: 12px; color:#6b7280; }
     .rv-row.small .val { font-size: 12px; color:#6b7280; }
     .rv-total .val span { font-size: 18px; font-weight: 700; }
-    .rv-bold .lab, .rv-bold .val { font-weight: 600; }
+    /* Bold for primary rows applied directly on each cell */
+    .rv-bold { font-weight: 600; }
     .final-card .amount { font-size: 24px; font-weight: 800; color: #ef4444; text-align: right; }
 </style>
 @endpush

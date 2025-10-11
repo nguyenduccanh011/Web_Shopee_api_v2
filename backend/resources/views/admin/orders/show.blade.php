@@ -53,6 +53,7 @@
     .kv-revenue .val { text-align: right; }
     .rv-row.small .lab { font-size: 12px; color:#6b7280; }
     .rv-row.small .val { font-size: 12px; color:#6b7280; }
+    .rv-bold .lab, .rv-bold .val { font-weight: 600; }
     .rv-total .val span { font-size: 18px; font-weight: 700; }
 </style>
 @endpush
