@@ -1,0 +1,22 @@
+:root {
+  --c-text: #111827;
+  --c-muted: #6b7280;
+  --c-border: #e5e7eb;
+  --c-bg: #f5f6fa;
+  --c-primary: #2563eb;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius: 10px;
+}
+
+.u-muted { color: var(--c-muted); }
+.u-right { text-align: right; }
+.u-mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+.u-pill { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; background:#e0f2fe; color:#0c4a6e; font-size:12px; font-weight:600; }
+
+.container-page { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.card { background:#fff; padding:20px; border-radius: var(--radius); box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom:20px; }
+.kv { display:grid; grid-template-columns: 240px 1fr; gap: 6px 12px; }
+

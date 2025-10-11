@@ -99,17 +99,14 @@
 
     <div class="grid-2">
         <div class="left">
-            <div class="card">
-                <div class="section">
-                    <h2>Tình trạng vận chuyển</h2>
-                    <div class="kv" id="kv-ship"></div>
-                    <div id="ship-timeline" class="timeline" style="margin-top:10px;"></div>
-                    <div class="tl-toolbar">
-                        <a id="tl-toggle" href="#" class="link" style="display:none;">Xem thêm</a>
-                        <a id="tl-json" href="#" class="link" target="_blank" style="display:none;">Xem tracking JSON</a>
-                    </div>
+            <x-ui.card title="Tình trạng vận chuyển">
+                <div class="kv" id="kv-ship"></div>
+                <div id="ship-timeline" class="timeline" style="margin-top:10px;"></div>
+                <div class="tl-toolbar">
+                    <a id="tl-toggle" href="#" class="link" style="display:none;">Xem thêm</a>
+                    <a id="tl-json" href="#" class="link" target="_blank" style="display:none;">Xem tracking JSON</a>
                 </div>
-            </div>
+            </x-ui.card>
 
             <div class="card">
                 <div class="section">
