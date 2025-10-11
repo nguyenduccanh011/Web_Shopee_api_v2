@@ -15,6 +15,10 @@
     a.button, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #e5e7eb; color: #111; text-decoration: none; font-size: 14px; cursor: pointer; }
     .primary { background: #2563eb; color: #fff; border-color: #2563eb; }
     .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    /* Future two-column layout support */
+    .grid-2 { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
+    @media (max-width: 1024px) { .grid-2 { grid-template-columns: 1fr; } }
+    .sticky { position: sticky; top: 16px; }
     table { width: 100%; border-collapse: collapse; }
     thead th { text-align: left; padding: 8px; font-size: 13px; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
     tbody td { padding: 8px; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
@@ -438,4 +442,3 @@ loadEscrow();
 loadTracking();
 </script>
 @endpush
-
