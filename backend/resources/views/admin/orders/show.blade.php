@@ -1,11 +1,11 @@
 @extends('layouts.admin')
 
-@section('title', 'Order ' . ($orderSn ?? 'Detail'))
+@section('title', 'Chi tiết đơn hàng ' . ($orderSn ?? ''))
 
 @push('styles')
 <style>
-    :root { color-scheme: light dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; padding: 0; background: #f5f5f5; color: #111; }
+    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin: 0; background: #f5f6fa; color: #1f2937; }
     .page { max-width: 1200px; margin: 0 auto; padding: 24px; }
     .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
     .header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
@@ -14,29 +14,42 @@
     .actions { display: flex; gap: 10px; flex-wrap: wrap; }
     a.button, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #e5e7eb; color: #111; text-decoration: none; font-size: 14px; cursor: pointer; }
     .primary { background: #2563eb; color: #fff; border-color: #2563eb; }
-    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
-    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
     table { width: 100%; border-collapse: collapse; }
     thead th { text-align: left; padding: 8px; font-size: 13px; color: #4b5563; border-bottom: 1px solid #e5e7eb; }
     tbody td { padding: 8px; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
     .section { margin-top: 8px; }
     .section h2 { font-size: 18px; margin: 0 0 8px 0; }
-    .kv { display: grid; grid-template-columns: 180px 1fr; gap: 6px 12px; }
+    .kv { display: grid; grid-template-columns: 240px 1fr; gap: 6px 12px; }
     .kv div { padding: 4px 0; }
     .pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #0c4a6e; }
     .mono { white-space: pre-wrap; background: #111827; color: #d1d5db; padding: 12px; border-radius: 8px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; max-height: 420px; overflow: auto; }
     .status { display: none; font-size: 14px; }
     .status.error { color: #991b1b; }
     .status.loading { color: #2563eb; }
-    .badge { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px; font-size: 11px; background: #fde68a; color: #92400e; margin-left: 6px; }
-    .shop-switch { display:flex; gap:12px; align-items:center; }
-    .shop-switch select { padding: 8px 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 14px; }
-    .right-pane .section { margin-bottom: 16px; }
     .small { font-size: 12px; color:#6b7280; }
     .backlink { text-decoration: none; color: #2563eb; }
     .backlink:hover { text-decoration: underline; }
     .toolbar { display:flex; justify-content: space-between; align-items:center; margin-top: 8px; }
     .toolbar .left { display:flex; gap:8px; align-items:center; }
+    /* Timeline */
+    .timeline { position: relative; margin-top: 6px; padding-left: 18px; }
+    .timeline::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: #e5e7eb; }
+    .tl-item { position: relative; padding: 8px 0 8px 12px; }
+    .tl-item::before { content: ""; position: absolute; left: -2px; top: 14px; width: 10px; height: 10px; border-radius: 999px; background: #d1d5db; border: 2px solid #fff; box-shadow: 0 0 0 1px #e5e7eb; }
+    .tl-item.latest::before { background: #10b981; box-shadow: 0 0 0 1px #10b98122; }
+    .tl-title { font-weight: 600; color: #111827; }
+    .tl-time { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .tl-item.hidden { display: none; }
+    .tl-toolbar { display:flex; justify-content: space-between; align-items:center; margin-top: 6px; }
+    .link { color:#2563eb; text-decoration:none; font-size:12px; }
+    .link:hover { text-decoration:underline; }
+    /* Revenue block */
+    .kv-revenue { grid-template-columns: 1fr 180px; }
+    .kv-revenue .val { text-align: right; }
+    .rv-row.small .lab { font-size: 12px; color:#6b7280; }
+    .rv-row.small .val { font-size: 12px; color:#6b7280; }
+    .rv-total .val span { font-size: 18px; font-weight: 700; }
 </style>
 @endpush
 
@@ -45,9 +58,9 @@
     <div class="card">
         <div class="header">
             <div>
-                <a href="{{ route('admin.orders.index') }}" class="backlink">← Back to Orders</a>
-                <h1>Order <span id="h-order-sn">{{ $orderSn }}</span> <span id="h-status" class="pill" style="display:none;"></span></h1>
-                <div class="muted" id="h-updated">Loading...</div>
+                <a href="{{ route('admin.orders.index') }}" class="backlink">← Quay lại danh sách đơn</a>
+                <h1>Đơn hàng <span id="h-order-sn">{{ $orderSn }}</span> <span id="h-status" class="pill" style="display:none;"></span></h1>
+                <div class="muted" id="h-updated">Đang tải...</div>
             </div>
             <div class="shop-switch">
                 <form method="POST" action="{{ route('admin.shopee.shops.switch') }}">
@@ -64,12 +77,12 @@
         </div>
         <div class="toolbar">
             <div class="left">
-                <span id="status-loading" class="status loading">Loading order...</span>
+                <span id="status-loading" class="status loading">Đang tải đơn hàng...</span>
                 <span id="status-error" class="status error"></span>
             </div>
             <div class="actions">
-                <a class="button" href="{{ url('/api/orders/' . urlencode($orderSn)) }}" target="_blank">Open JSON</a>
-                <button class="primary" id="refresh-btn">Refresh</button>
+                <a class="button" href="{{ url('/api/orders/' . urlencode($orderSn)) }}" target="_blank">Xem JSON</a>
+                <button class="primary" id="refresh-btn">Làm mới</button>
             </div>
         </div>
     </div>
@@ -77,64 +90,77 @@
     <div class="grid">
         <div class="card">
             <div class="section">
-                <h2>Overview</h2>
-                <div class="kv" id="kv-overview"></div>
+                <h2>Tình trạng vận chuyển</h2>
+                <div class="kv" id="kv-ship"></div>
+                <div id="ship-timeline" class="timeline" style="margin-top:10px;"></div>
+                <div class="tl-toolbar">
+                    <a id="tl-toggle" href="#" class="link" style="display:none;">Xem thêm</a>
+                    <a id="tl-json" href="#" class="link" target="_blank" style="display:none;">Xem tracking JSON</a>
+                </div>
             </div>
 
             <div class="section">
-                <h2>Buyer</h2>
-                <div class="kv" id="kv-buyer"></div>
+                <h2>Thông tin đơn hàng</h2>
+                <div class="kv" id="kv-order"></div>
+                <div id="first-item" style="display:flex; gap:12px; align-items:center; margin-top:8px;">
+                    <img id="first-image" src="" alt="Ảnh sản phẩm" style="width:56px; height:56px; object-fit:cover; border-radius:6px; display:none;"/>
+                    <div class="small" id="total-items"></div>
+                </div>
             </div>
 
             <div class="section">
-                <h2>Recipient</h2>
-                <div class="kv" id="kv-recipient"></div>
-            </div>
-
-            <div class="section">
-                <h2>Items</h2>
-                <table id="items-table">
+                <h2>Thông tin thanh toán</h2>
+                <table id="payment-items" style="margin-top:8px;">
                     <thead>
                         <tr>
-                            <th>Item</th>
-                            <th>Model</th>
-                            <th>Qty</th>
-                            <th>Original</th>
-                            <th>Discounted</th>
-                            <th>Total</th>
+                            <th>STT</th>
+                            <th>Sản phẩm</th>
+                            <th>Đơn giá</th>
+                            <th>Số lượng</th>
+                            <th>Thành tiền</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
                 </table>
+
+                <div class="section" style="margin-top:12px;">
+                    <div class="toolbar" style="margin:0;">
+                        <h3 style="margin:0;">Chi tiết doanh thu</h3>
+                        <a id="rv-toggle" href="#" class="link" style="font-size:12px;">Ẩn chi tiết doanh thu</a>
+                    </div>
+                    <div class="kv kv-revenue" id="kv-revenue"></div>
+                </div>
             </div>
 
             <div class="section">
-                <h2>Packages</h2>
-                <table id="packages-table">
+                <h2>Điều chỉnh đặt hàng</h2>
+                <table id="adjustments-table">
                     <thead>
                         <tr>
-                            <th>Package #</th>
-                            <th>Tracking</th>
-                            <th>Status</th>
-                            <th>Logistics</th>
+                            <th>Ngày hoàn thành</th>
+                            <th>Lý do điều chỉnh</th>
+                            <th>Số tiền thanh toán</th>
                         </tr>
                     </thead>
-                    <tbody></tbody>
+                    <tbody><tr><td colspan="3" class="small">Chưa có dữ liệu</td></tr></tbody>
                 </table>
             </div>
-        </div>
 
-        <div class="card right-pane">
             <div class="section">
-                <h2>Escrow summary</h2>
-                <div id="escrow-summary" class="kv"></div>
-                <div class="small" id="escrow-status">Loading escrow...</div>
+                <h2>Số tiền cuối cùng</h2>
+                <div class="kv" id="kv-final"></div>
             </div>
+
             <div class="section">
-                <h2>Raw payload</h2>
-                <div id="payload" class="mono">(hidden)</div>
+                <h2>Thanh toán của người mua</h2>
+                <div class="kv" id="kv-buyer-payment"></div>
+            </div>
+
+            <div class="section">
+                <h2>Payload gốc</h2>
+                <div id="payload" class="mono">(ẩn)</div>
                 <div class="actions" style="margin-top:8px;">
-                    <button id="toggle-payload">Toggle payload</button>
+                    <button id="toggle-payload">Ẩn/Hiện payload</button>
                 </div>
             </div>
         </div>
@@ -150,7 +176,7 @@ const activeShopId = @json($activeShopId);
 const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production') }}";
 let showPayload = false;
 
-const fmtCurrency = (v, c) => (v == null ? '-' : new Intl.NumberFormat(undefined, { style: 'currency', currency: c || 'VND', maximumFractionDigits: 2 }).format(v));
+const fmtNumber = (v) => (v == null ? '-' : String(v));
 const setText = (el, txt) => { const node = document.getElementById(el); if (node) node.textContent = txt ?? ''; };
 const setHtml = (el, html) => { const node = document.getElementById(el); if (node) node.innerHTML = html ?? ''; };
 const show = (el) => { const node = document.getElementById(el); if (node) node.style.display = ''; };
@@ -163,63 +189,85 @@ async function loadOrder() {
         if (!res.ok) throw new Error(`Order request failed (${res.status})`);
         const data = await res.json();
         const o = data.order;
-        // header
         const pill = document.getElementById('h-status');
         if (pill) { pill.style.display = 'inline-flex'; pill.textContent = o.order_status || '-'; }
-        setText('h-updated', `Updated: ${o.update_time || '-'} | Placed: ${o.create_time || '-'}`);
-        // overview
-        const kv = [
-            ['Order number', o.order_sn],
-            ['Status', `<span class="pill">${o.order_status || '-'}</span>`],
-            ['Total', fmtCurrency(o.total_amount, o.currency)],
-            ['Payment method', o.payment_method || '-'],
-            ['COD', o.cod ? 'Yes' : 'No'],
-            ['Carrier', o.shipping_carrier || '-'],
-            ['Ship by', o.ship_by_date || '-'],
-            ['Pay time', o.pay_time || '-'],
-            ['Region', o.region || '-'],
+        setText('h-updated', `Cập nhật: ${o.update_time || '-'} | Tạo: ${o.create_time || '-'}`);
+
+        const firstPkg = (o.packages || [])[0] || {};
+        const rawTracking = firstPkg.tracking_number || (firstPkg.payload && firstPkg.payload.tracking_number) || '';
+        const pkgNo = firstPkg.package_number || (firstPkg.payload && firstPkg.payload.package_number) || '';
+        const statusTxt = firstPkg.logistics_status || firstPkg.package_status || o.order_status || '';
+        let trackingDisplay = rawTracking;
+        if (!trackingDisplay) {
+            const waiting = typeof statusTxt === 'string' && statusTxt.toUpperCase().includes('READY');
+            if (waiting) trackingDisplay = pkgNo ? `Đang chờ cấp (mã gói: ${pkgNo})` : 'Đang chờ cấp';
+            else trackingDisplay = pkgNo ? `Chưa có (${pkgNo})` : '-';
+        }
+        const shipKV = [
+            ['Trạng thái', `<span class="pill">${firstPkg.logistics_status || firstPkg.package_status || o.order_status || '-'}</span>`],
+            ['Đơn vị vận chuyển', firstPkg.shipping_carrier || o.shipping_carrier || '-'],
+            ['Mã vận đơn', trackingDisplay],
+            ['Kênh vận chuyển', firstPkg.logistics_channel_id ?? '-'],
         ];
-        setHtml('kv-overview', kv.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
-        // buyer
+        setHtml('kv-ship', shipKV.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
+
         const b = o.buyer || {};
-        const kvB = [ ['Username', b.username], ['User ID', b.user_id], ['Note', b.note || '-'], ['Message to seller', b.message_to_seller || '-'] ];
-        setHtml('kv-buyer', kvB.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
-        // recipient
         const r = o.recipient || {};
-        const kvR = [ ['Name', r.name], ['Phone', r.phone], ['Address', r.full_address], ['City', r.city], ['District', r.district], ['Zipcode', r.zipcode] ];
-        setHtml('kv-recipient', kvR.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
-        // items
-        const itemsBody = document.querySelector('#items-table tbody');
-        itemsBody.innerHTML = (o.items || []).map(it => `
-            <tr>
-                <td>${it.item_name || '-'}<div class="small">${it.item_sku || ''}</div></td>
-                <td>${it.model_name || '-'}<div class="small">${it.model_sku || ''}</div></td>
-                <td>${it.quantity ?? '-'}</td>
-                <td>${fmtCurrency(it.original_price, o.currency)}</td>
-                <td>${fmtCurrency(it.discounted_price, o.currency)}</td>
-                <td>${fmtCurrency(it.total_price, o.currency)}</td>
-            </tr>`).join('');
-        // packages
-        const pkBody = document.querySelector('#packages-table tbody');
-        pkBody.innerHTML = (o.packages || []).map(pk => `
-            <tr>
-                <td>${pk.package_number || '-'}</td>
-                <td>${pk.tracking_number || '-'}</td>
-                <td>${pk.package_status || '-'}</td>
-                <td>${pk.shipping_carrier || '-'}</td>
-            </tr>`).join('');
-        // payload
+        const orderKV = [
+            ['Mã đơn hàng', o.order_sn],
+            ['Người đặt hàng', b.username || '-'],
+            ['SĐT người nhận', r.phone || '-'],
+            ['Địa chỉ nhận hàng', r.full_address || '-'],
+            ['Giao bởi', firstPkg.shipping_carrier || o.shipping_carrier || '-'],
+            ['Mã vận đơn', trackingDisplay],
+        ];
+        setHtml('kv-order', orderKV.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
+
+        const items = o.items || [];
+        const totalQty = items.reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+        const first = items[0] || {};
+        const imgUrl = (first.payload && first.payload.image_info && first.payload.image_info.image_url)
+            || ((o.raw_payload && o.raw_payload.item_list && o.raw_payload.item_list[0] && o.raw_payload.item_list[0].image_info) ? o.raw_payload.item_list[0].image_info.image_url : '')
+            || '';
+        const imgEl = document.getElementById('first-image');
+        if (imgUrl) { imgEl.src = imgUrl; imgEl.style.display = 'block'; } else { imgEl.style.display = 'none'; }
+        setText('total-items', `Tổng số sản phẩm: ${totalQty || items.length || 0}`);
+
+        const tbody = document.querySelector('#payment-items tbody');
+        tbody.innerHTML = items.map((it, idx) => {
+            const name = it.item_name || '-';
+            const variant = it.model_name ? `Phân loại: ${it.model_name}` : '';
+            const iurl = (it.payload && it.payload.image_info && it.payload.image_info.image_url) || '';
+            const price = it.discounted_price ?? it.original_price;
+            const qty = it.quantity ?? 0;
+            const total = (it.total_price != null) ? it.total_price : (price != null ? Number(price) * Number(qty) : null);
+            return `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td>
+                        <div style=\"display:flex; gap:8px; align-items:center;\">
+                            ${iurl ? `<img src=\"${iurl}\" alt=\"Ảnh\" style=\"width:40px; height:40px; object-fit:cover; border-radius:6px;\"/>` : ''}
+                            <div>
+                                <div>${name}</div>
+                                <div class=\"small\">${variant}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${fmtNumber(price)}</td>
+                    <td>${fmtNumber(qty)}</td>
+                    <td>${fmtNumber(total)}</td>
+                </tr>`;
+        }).join('');
+
         const payloadEl = document.getElementById('payload');
-        payloadEl.textContent = showPayload ? JSON.stringify(o.raw_payload ?? {}, null, 2) : '(hidden)';
+        payloadEl.textContent = showPayload ? JSON.stringify(o.raw_payload ?? {}, null, 2) : '(ẩn)';
     } catch (e) {
-        setText('status-error', e.message || 'Failed to load order'); show('status-error');
+        setText('status-error', e.message || 'Không thể tải đơn hàng'); show('status-error');
     } finally { hide('status-loading'); }
 }
 
 async function loadEscrow() {
-    const el = document.getElementById('escrow-summary');
-    const st = document.getElementById('escrow-status');
-    st.textContent = 'Loading escrow...';
+    const el = document.getElementById('kv-revenue');
     try {
         const params = new URLSearchParams();
         if (activeShopId !== null && activeShopId !== undefined) params.set('shop_id', activeShopId);
@@ -227,42 +275,167 @@ async function loadEscrow() {
         const res = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}/escrow?${params.toString()}`, { headers: { Accept: 'application/json' } });
         if (!res.ok) {
             let msg = `Escrow request failed (${res.status})`;
-            try {
-                const err = await res.json();
-                if (err && err.message) msg = err.message;
-            } catch (_) {}
+            try { const err = await res.json(); if (err && err.message) msg = err.message; } catch (_) {}
             throw new Error(msg);
         }
         const data = await res.json();
         const escrow = data.escrow || {};
         const s = escrow.order_income || {};
-        const fields = [
-            ['escrow_amount', 'Escrow amount'],
-            ['escrow_amount_after_adjustment', 'Escrow after adjustments'],
-            ['buyer_total_amount', 'Buyer total amount'],
-            ['coins', 'Coins used'],
-            ['commission_fee', 'Commission fee'],
-            ['service_fee', 'Service fee'],
-            ['seller_transaction_fee', 'Seller transaction fee'],
-            ['actual_shipping_fee', 'Actual shipping fee'],
-            ['shopee_shipping_rebate', 'Shopee shipping rebate'],
+        const bpay = escrow.buyer_payment_info || {};
+
+        const tongTienSp = s.order_discounted_price ?? null;
+        const tongPhiVC_UocTinh = s.final_shipping_fee ?? null;
+        const phiVcNguoiMuaTra = s.buyer_paid_shipping_fee ?? null;
+        const phiVcUocTinh = s.estimated_shipping_fee ?? null;
+        const troGiaShopeeUocTinh = (s.shopee_shipping_rebate != null && !isNaN(Number(s.shopee_shipping_rebate))) ? -Math.abs(Number(s.shopee_shipping_rebate)) : null;
+        const maGiamGiaShop = (s.seller_voucher_code && s.seller_voucher_code.length ? s.seller_voucher_code.join(', ') : (bpay.seller_voucher_code || ''));
+        const triGiaVoucherShop = s.voucher_from_seller ?? bpay.seller_voucher ?? null;
+        const phiCoDinh = s.service_fee ?? null;
+        const phiDichVu = s.commission_fee ?? null;
+        const phiThanhToan = (s.seller_transaction_fee ?? 0) + (s.credit_card_transaction_fee ?? 0);
+        const tongPhuPhi = (Number(phiCoDinh||0) + Number(phiDichVu||0) + Number(phiThanhToan||0)) || null;
+        const tongPhuDichVuGTGT_NguoiMua = bpay.total_tax_and_fees_amount ?? null;
+        const doanhThuUocTinh = s.escrow_amount_after_adjustment ?? s.escrow_amount ?? null;
+
+        // Xây dựng khối doanh thu 2 cột
+        const rows = [];
+        const add = (label, value, kind='bold') => {
+            const isSmall = kind === 'sub';
+            const isTotal = kind === 'highlight';
+            const cls = ['rv-row'];
+            if (isSmall) cls.push('small');
+            if (isTotal) cls.push('rv-total');
+            rows.push(`<div class="lab ${isSmall?'small muted':'muted'} ${cls.join(' ')}">${label}</div>`+
+                      `<div class="val ${isSmall?'small':''} ${cls.join(' ')}">${value ?? '-'}</div>`);
+        };
+        add('Tổng tiền sản phẩm', fmtNumber(tongTienSp), 'bold');
+        add('Tổng phí vận chuyển ước tính', fmtNumber(tongPhiVC_UocTinh), 'bold');
+        add('Phí vận chuyển Người mua trả', fmtNumber(phiVcNguoiMuaTra), 'sub');
+        add('Phí vận chuyển ước tính', fmtNumber(phiVcUocTinh), 'sub');
+        add('Phí vận chuyển được trợ giá từ Shopee ước tính', fmtNumber(troGiaShopeeUocTinh), 'sub');
+        add('Trợ giá', fmtNumber(triGiaVoucherShop), 'bold');
+        if (maGiamGiaShop) add(`Mã giảm giá của shop (${maGiamGiaShop})`, fmtNumber(triGiaVoucherShop), 'sub');
+        add('Phụ phí', fmtNumber(tongPhuPhi), 'bold');
+        add('Phí cố định', fmtNumber(phiCoDinh), 'sub');
+        add('Phí Dịch Vụ', fmtNumber(phiDichVu), 'sub');
+        add('Phí thanh toán', fmtNumber(phiThanhToan), 'sub');
+        add('Tổng phụ dịch vụ giá trị gia tăng cho người mua', fmtNumber(tongPhuDichVuGTGT_NguoiMua), 'bold');
+        add('Doanh thu đơn hàng ước tính', `<span>${fmtNumber(doanhThuUocTinh)}</span>`, 'highlight');
+
+        el.innerHTML = rows.join('');
+
+        // Toggle ẩn/hiện chi tiết
+        const rvToggle = document.getElementById('rv-toggle');
+        const applyCollapse = (collapsed) => {
+            const nodes = el.querySelectorAll('.rv-row');
+            nodes.forEach(n => {
+                const isTotal = n.classList.contains('rv-total');
+                n.style.display = (!collapsed || isTotal) ? '' : 'none';
+            });
+            if (rvToggle) rvToggle.textContent = collapsed ? 'Hiện chi tiết doanh thu' : 'Ẩn chi tiết doanh thu';
+        };
+        let rvCollapsed = false;
+        applyCollapse(rvCollapsed);
+        if (rvToggle) {
+            rvToggle.onclick = (e) => { e.preventDefault(); rvCollapsed = !rvCollapsed; applyCollapse(rvCollapsed); };
+        }
+
+        const finalKV = [ ["Doanh thu đơn hàng cuối cùng", fmtNumber(doanhThuUocTinh)] ];
+        setHtml('kv-final', finalKV.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
+
+        const buyerKV = [
+            ["Tổng tiền sản phẩm", fmtNumber(bpay.merchant_subtotal ?? s.order_discounted_price)],
+            ["Phí vận chuyển người mua trả", fmtNumber(bpay.shipping_fee ?? s.buyer_paid_shipping_fee)],
+            ["Shopee voucher", fmtNumber(bpay.shopee_voucher)],
+            ["Mã giảm giá của shop", fmtNumber(bpay.seller_voucher)],
+            ["Đã dùng Shopee Xu", fmtNumber(bpay.shopee_coins_redeemed)],
+            ["Tổng tiền thanh toán", fmtNumber(bpay.buyer_total_amount ?? s.buyer_total_amount)],
         ];
-        el.innerHTML = fields.map(([k, label]) => `<div class="muted">${label}</div><div>${s[k] ?? '-'}</div>`).join('');
-        st.textContent = data.request_id ? `Fetched (request ${data.request_id})` : '';
+        setHtml('kv-buyer-payment', buyerKV.map(([k,v]) => `<div class="muted">${k}</div><div>${v ?? '-'}</div>`).join(''));
+
     } catch (e) {
-        el.innerHTML = '';
-        st.textContent = e.message || 'Failed to load escrow';
+        setHtml('kv-revenue', '');
+    }
+}
+
+async function loadTracking() {
+    try {
+        const params = new URLSearchParams();
+        if (activeShopId !== null && activeShopId !== undefined) params.set('shop_id', activeShopId);
+        params.set('env', currentEnv);
+        const resOrder = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}?include=payload`, { headers: { Accept: 'application/json' } });
+        if (!resOrder.ok) throw new Error('Order not found');
+        const dataOrder = await resOrder.json();
+        const o = dataOrder.order || {};
+        const firstPkg = (o.packages || [])[0] || {};
+        const pkgNo = firstPkg.package_number || (firstPkg.payload && firstPkg.payload.package_number) || undefined;
+        if (pkgNo) params.set('package_number', pkgNo);
+
+        const res = await fetch(`${apiBase}/${encodeURIComponent(orderSn)}/tracking?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('Không thể tải chi tiết vận chuyển');
+        const payload = await res.json();
+        const timeline = Array.isArray(payload.tracking_info) ? payload.tracking_info : [];
+
+        const container = document.getElementById('ship-timeline');
+        if (!container) return;
+        if (timeline.length === 0) {
+            container.innerHTML = '<div class="small">Chưa có dữ liệu chi tiết vận chuyển</div>';
+            return;
+        }
+
+        timeline.sort((a,b) => (b.update_time||0) - (a.update_time||0));
+        const fmtTime = (unixSec) => { if (!unixSec) return ''; try { const d = new Date(unixSec * 1000); return new Intl.DateTimeFormat('vi-VN', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }).format(d);} catch(_) { return ''; } };
+
+        const VISIBLE = 1;
+        const pieces = timeline.map((it, idx) => {
+            const t = fmtTime(it.update_time);
+            const desc = it.description || '';
+            const klass = idx === 0 ? 'tl-item latest' : 'tl-item';
+            const hidden = idx >= VISIBLE ? ' hidden' : '';
+            return `<div class="${klass}${hidden}">`+
+                `<div class="tl-title">${desc}</div>`+
+                `<div class="tl-time">${t}</div>`+
+            `</div>`;
+        });
+        container.innerHTML = pieces.join('');
+
+        const toggle = document.getElementById('tl-toggle');
+        const hiddenExists = timeline.length > VISIBLE;
+        if (toggle) {
+            toggle.style.display = hiddenExists ? '' : 'none';
+            toggle.textContent = 'Xem thêm';
+            toggle.dataset.expanded = 'false';
+            toggle.onclick = (e) => {
+                e.preventDefault();
+                const expanded = toggle.dataset.expanded === 'true';
+                const nodes = container.querySelectorAll('.tl-item.hidden');
+                nodes.forEach(n => n.style.display = expanded ? 'none' : 'block');
+                toggle.textContent = expanded ? 'Xem thêm' : 'Thu gọn';
+                toggle.dataset.expanded = expanded ? 'false' : 'true';
+            };
+        }
+
+        const jsonLink = document.getElementById('tl-json');
+        if (jsonLink) {
+            const url = new URL(`${apiBase}/${encodeURIComponent(orderSn)}/tracking`, window.location.origin);
+            if (activeShopId !== null && activeShopId !== undefined) url.searchParams.set('shop_id', activeShopId);
+            url.searchParams.set('env', currentEnv);
+            if (pkgNo) url.searchParams.set('package_number', pkgNo);
+            jsonLink.href = url.toString();
+            jsonLink.style.display = '';
+        }
+    } catch (_) {
+        const container = document.getElementById('ship-timeline');
+        if (container) container.innerHTML = '<div class="small">Không thể tải chi tiết vận chuyển</div>';
     }
 }
 
 document.getElementById('refresh-btn').addEventListener('click', (e) => { e.preventDefault(); loadOrder(); loadEscrow(); });
-  document.getElementById('toggle-payload').addEventListener('click', (e) => {
-      e.preventDefault();
-      showPayload = !showPayload; loadOrder();
-  });
+document.getElementById('toggle-payload').addEventListener('click', (e) => { e.preventDefault(); showPayload = !showPayload; loadOrder(); });
 
-// initial
 loadOrder();
 loadEscrow();
+loadTracking();
 </script>
 @endpush
+

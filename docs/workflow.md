@@ -1,22 +1,22 @@
-﻿# Development Workflow
+# Development Workflow
 
-_Last updated: 2025-10-05_
+_Last updated: 2025-10-10_
 
 ## Principles Recap
-- Short docs, short slices: capture just enough reference material to deliver a vertical slice, then iterate with new docs as the code evolves.
-- Prioritise the MVP slice that syncs Shopee data and generates the minimal usable report.
+- UI polish and stability: prioritize complete, usable UI with clear states and error handling over minimal MVP slices.
+- Short docs, short slices: keep docs concise but up to date after every change.
 - Use TODO/FIXME/NOTE markers consistently in both code and docs.
-- Design changes to respect SOLID so refactoring for scale is manageable later.
+- Respect SOLID so refactoring for scale remains manageable.
 - Request updated Shopee API references from the product owner before touching new scopes.
 
 ## Working Cycle
-1. Clarify the feature scope and confirm required Shopee endpoints. Add TODO entries for any unanswered questions.
-2. Plan a small vertical slice (data pull -> storage -> report output) and document expectations here before coding.
-3. Implement changes inside `backend/` using PHP/Laravel conventions suited for shared hosting. Keep commits focused on the MVP goal.
-4. Test the slice manually or with lightweight automation. Record missing test coverage with TODO markers.
-5. Update relevant docs immediately after behavior changes to keep knowledge current, including usage notes for any new feature delivered.
-6. When a feature is completed, document the verification steps you performed (or any manual checks still needed) so stakeholders can reproduce results.
-7. Propose follow-up tasks only after delivering a feature; obtain explicit approval before adding them to plan or documentation.
+1. Clarify scope and UX: define screens, tabs, key fields, actions; confirm required Shopee endpoints. Record unanswered questions as TODOs.
+2. Pre-implementation review: share a brief outline/wireframe and column lists; proceed only after approval.
+3. Implement changes inside `backend/` with minimal blast radius; keep commits focused on the agreed scope.
+4. Test manually (including empty/error states) and add lightweight checks where possible. Note gaps with TODO markers.
+5. Update relevant docs immediately after behavior changes (usage notes, options, and known limits).
+6. On completion, document verification steps so others can reproduce.
+7. Suggest follow-ups only after delivery and move items into schedule upon approval.
 
 ## TODO / FIXME / NOTE Conventions
 - `TODO`: pending tasks or clarifications (include owner or context when known).
@@ -38,7 +38,7 @@ _Last updated: 2025-10-05_
 ## Tooling Notes
 - Use `php composer.phar` from the repository root when Composer is unavailable globally.
 - Run artisan commands from `backend/` (e.g., `php artisan migrate`, `php artisan shopee:fetch-orders`).
-- Use `/admin/shopee/diagnostics` to refresh tokens on demand (any successful API action will auto-refresh the 4h access token using the stored refresh token; no need to re-authorize unless Shopee revokes access).
+- Diagnostics (`/admin/shopee/diagnostics`) auto-refreshes the 4h access token using the stored refresh token; re-authorize only if Shopee revokes access.
 - Authorization callback lives at `/shopee/callback`; ensure hosting environment allows HTTPS callback if required by Shopee.
 
 ## Manual verification - Shopee order sync
@@ -48,3 +48,4 @@ _Last updated: 2025-10-05_
 4. Inspect the database (`shopee_orders`, `shopee_order_items`, `shopee_order_packages`) to verify data landed with the expected counts and relationships.
 5. Open `/admin/shopee/diagnostics` and use the "Sync Orders to Database" form to repeat the fetch; compare the artisan output on screen with the CLI run to ensure both paths share the same behavior.
 6. Spot-check a stored order's `payload` JSON to confirm Shopee timestamps and amounts match the API response.
+

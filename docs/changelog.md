@@ -1,5 +1,17 @@
 # Documentation Changelog
 
+## 2025-10-10
+- Fixed encoding artifacts and duplicate blocks in `docs/shopee_api.md`:
+  - Removed duplicated Internal Orders API section with escape characters.
+  - Rewrote `order/get_package_detail` subsection cleanly.
+  - Normalized `Item extra info` bullets (removed stray `\n` sequences).
+- Corrected a garbled label in `docs/flash_sale.md` ("Shop Flash Sales (live API)" section title).
+- Shifted documentation tone from MVP-first to UI polish & stability:
+  - Updated `docs/workflow.md` principles and working cycle to include a pre-implementation review step and UX focus.
+  - Updated `README.md` Working Principles and Current Status to reflect the polishing phase.
+  - Expanded `docs/admin_ui.md` with a Product Detail section (tabs, actions, payload visibility rules).
+  - Streamlined `docs/troubleshooting.md` (marked duplicates issue as resolved; fixed encoding; added status note).
+
 ## 2025-10-08
 - Persist Shopee ENV per session via middleware and add ENV selector in top bar; API group also supports `?env=`.
 - Filter shop selectors across admin pages by current ENV.

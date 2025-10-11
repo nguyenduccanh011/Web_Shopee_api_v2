@@ -37,7 +37,7 @@ Last updated: 2025-10-07
 - Service: `App/Services/Shopee/ShopeeFlashSaleService.php`
   - Handles token refresh and normalizes responses for the Admin UI.
 - Admin UI: `backend/resources/views/admin/flash/index.blade.php`
-  - Section: “Shop Flash Sales (live API)” with filters (shop, type, date) and item viewer per sale.
+  - Section: Shop Flash Sales (live API) with filters (shop, type, date) and item viewer per sale.
 
 ## Next Steps (proposed)
 - Optional persistence for auditing and historical analysis.

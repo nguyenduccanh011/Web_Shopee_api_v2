@@ -1,16 +1,16 @@
-# Web Shopee API v2
+ï»¿# Web Shopee API v2
 
 Internal tool for syncing data from Shopee and generating lightweight operational reports while remaining deployable on shared hosting.
 
 ## Working Principles
-- `MVP-first`: implement only the minimum features needed for the core sync-and-report flow.
+- `UI polish & stability`: prioritize complete, usable UI with clear states, validation, and error handling.
 - `TODO/FIXME/NOTE`: flag pending questions, defects, or noteworthy context directly in code or docs.
 - `SOLID`: keep components small, cohesive, and designed around interfaces for future growth.
 - `Shopee API docs on demand`: request the latest partner documentation from the product owner before touching new endpoints.
 - `TODO for confirmations`: record open questions with TODO markers so they are tracked explicitly.
 - `Living documentation`: update the files under `docs/` whenever behavior or assumptions change.
 - `Vietnamese communication, English docs`: converse in Vietnamese while keeping repository documentation in English (ASCII friendly).
-- `Post-completion follow-ups`: after completing any task, propose 3–5 next tasks and only move approved items to the shared list in `docs/todo.md` (see `docs/workflow.md` – TODO/planning protocol).
+- `Post-completion follow-ups`: after completing any task, propose 3â€“5 next tasks and only move approved items to the shared list in `docs/todo.md` (see `docs/workflow.md` â€“ TODO/planning protocol).
 
 ## Documentation Map
 - `docs/workflow.md`: hands-on development process and conventions.
@@ -29,10 +29,11 @@ Internal tool for syncing data from Shopee and generating lightweight operationa
 - Root utilities: `composer.phar` for dependency management when Composer is unavailable globally.
 
 ## Current Status
-Laravel skeleton created under `backend/`; use `php composer.phar` from the repository root to manage dependencies.
+- Core integrations and internal APIs are in place (orders, items, escrow, ads slices).
+- Admin dashboards (Orders, Items, Ads, Escrow) are functional; we are polishing UI/UX and completeness.
 
-### MVP objective
-Successfully authenticate with Shopee and retrieve data from at least one API endpoint (starting with `order/get_order_list`), then expand integrations incrementally with stakeholder approval.
+### Objective (current phase)
+Elevate the Admin UI to production quality: refine product detail, improve tables and filters, stabilize error/empty states, and ensure ENV/shop consistency.
 
 ## Local Setup
 1. Ensure you have PHP 8.2+ and Composer installed.
@@ -103,3 +104,5 @@ Successfully authenticate with Shopee and retrieve data from at least one API en
 - `shopee_order_packages`: child table capturing package metadata (package number, carrier, logistics channel, tracking reference).
 - `shopee_items`: product catalog table storing Shopee item base info, images, stock, and engagement metrics (populated by the inventory sync).
 - `shopee_item_models`: variation-level pricing/stock records linked to `shopee_items`.
+
+

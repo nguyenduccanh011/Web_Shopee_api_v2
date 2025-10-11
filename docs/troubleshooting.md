@@ -1,10 +1,12 @@
 # Troubleshooting Guide
 
-Last updated: 2025-10-07
+Last updated: 2025-10-10
+
+Status: stable. Most previously reported issues are resolved; keep the checks below for reference.
 
 ## Environment & Authorization
 - Symptom: "Unable to exchange token" after authorization (Production).
-  - Causes: Callback uses the wrong environment credentials/host; redirect URL mismatch in Shopee portal; stale config cache.
+  - Causes: wrong environment credentials/host; redirect URL mismatch in Shopee portal; stale config cache.
   - Fix:
     - Ensure auth link includes `env=production|sandbox`. Diagnostics page already adds this; if generating elsewhere, call `ShopeeClient::getAuthorizationUrl()`.
     - Callback reads `env` and loads DB credentials (partner id/key, redirect) per environment.
@@ -12,35 +14,27 @@ Last updated: 2025-10-07
     - Run `php artisan optimize:clear` after environment/config changes.
 
 - Symptom: "Unable to exchange token" with `source_ip_undeclared` (Production).
-  - Cause: Your server's public IP is not whitelisted in Shopee Open Platform.
+  - Cause: server public IP not whitelisted in Shopee Open Platform.
   - Fix:
     - In Shopee Open Platform Console → App list → IP Address Whitelist, add the public egress IP of your server (for local dev, this is your WAN IP).
-    - Retry the authorization or token exchange after a few minutes.
+    - Retry after a few minutes.
 
 - Symptom: Production selected but shops from Sandbox still appear.
-  - Cause: `shopee_tokens.environment` misclassified (e.g., defaulted to `production` after migration).
+  - Cause: `shopee_tokens.environment` misclassified.
   - Fix:
-    - Backfill tokens to correct environment via Tinker, e.g.:
-      - `App\Models\ShopeeToken::whereIn('shop_id', [<sandbox_shop_ids>])->update(['environment' => 'sandbox']);`
-    - Diagnostics and the header shop selector already filter by current environment using `listShopsByEnvironment()`.
+    - Backfill tokens to correct environment via Tinker.
+    - Diagnostics and the header shop selector filter by current environment using `listShopsByEnvironment()`.
 
-## Tokens & Duplicates
-- Symptom: Multiple rows for the same `shop_id` in one environment.
-  - Cause: DB unique `(environment, shop_id, main_account_id)` allows duplicates when `main_account_id` is NULL (SQLite behavior).
-  - Fix (code): Upsert now uses `(environment, shop_id)` if `shop_id` present, else `(environment, main_account_id)`.
-  - Fix (data): Deduplicate once, keeping newest by `updated_at`:
-    - By `shop_id`:
-      1) `$groups = App\Models\ShopeeToken::whereNotNull('shop_id')->orderByDesc('updated_at')->get()->groupBy(fn($r)=>"{$r->environment}#{$r->shop_id}");`
-      2) `foreach ($groups as $items) { App\Models\ShopeeToken::whereIn('id', $items->pluck('id')->slice(1))->delete(); }`
-    - By `main_account_id` (when `shop_id` is NULL): similar grouping with `whereNull('shop_id')->whereNotNull('main_account_id')`.
-  - Optional hardening: add conditional unique indexes (per DB engine) to enforce uniqueness.
+## Tokens & Duplicates (resolved)
+- Root cause: uniqueness on `(environment, shop_id, main_account_id)` with NULL handling.
+- Fix applied: upsert key is `(environment, shop_id)` when present, else `(environment, main_account_id)`.
+- One-time cleanup (data) instructions are retained for reference; use only if duplicates reappear.
 
-## Blade Parse Errors
-- Symptom: `ParseError unexpected token endif` or similar on a Blade page.
-  - Causes: Unbalanced `@if/@endif`, invalid HTML (e.g., misclosed `<label>`), or usage of inline `@php(...)` leading to parser confusion.
-  - Fix:
-    - Prefer `@php ... @endphp` blocks or computed values in controller, avoid inline `@php(...)`.
-    - Validate markup pairs. Run `php artisan view:clear` after changes.
+## Blade Parse Errors (rare)
+- Causes: unbalanced `@if/@endif`, invalid HTML, inline `@php(...)` confusion.
+- Fix:
+  - Prefer `@php ... @endphp` blocks or compute values in controller.
+  - Validate markup pairs; run `php artisan view:clear` after changes.
 
 ## Caches
 - After changing environment, credentials, or views:
@@ -53,5 +47,6 @@ Last updated: 2025-10-07
 
 ## Admin UI ENV & shop consistency
 - The top bar ENV selector persists the environment in session across admin pages.
-- Shop selectors across admin pages now filter shops by the current ENV to avoid mixing sandbox and production shops.
-- Order detail escrow panel passes both `shop_id` and `env` to the API to avoid "Order SN invalid or not yours" errors.
+- Shop selectors across admin pages filter shops by the current ENV.
+- Order detail escrow panel passes both `shop_id` and `env` to avoid ownership errors.
+

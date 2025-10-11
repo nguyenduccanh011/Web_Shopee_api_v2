@@ -665,5 +665,31 @@ class ShopeeClient
 
         return implode(',', $normalized);
     }
-}
 
+    public function getTrackingInfo(string $accessToken, int $shopId, string $orderSn, ?string $packageNumber = null): array
+    {
+        $timestamp = time();
+        $path = '/api/v2/logistics/get_tracking_info';
+        $query = array_filter(
+            array_merge(
+                $this->signedQuery($path, $timestamp, [
+                    ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                    ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+                ]),
+                [
+                    'access_token' => $accessToken,
+                    'shop_id' => $shopId,
+                    'order_sn' => $orderSn,
+                    'package_number' => $packageNumber,
+                ]
+            ),
+            static fn ($v) => $v !== null && $v !== ''
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+}
