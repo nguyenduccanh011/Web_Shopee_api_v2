@@ -354,7 +354,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                         <div class="note">${escapeHtml(mapPayment(order.payment_method))}</div>
                     </div>
                     <div class="col">
-                        <span class="pill">${escapeHtml(order.order_status || '-')}</span>
+                        <span class="status-pill">${escapeHtml(mapOrderStatus(order.order_status || '-'))}</span>
                         <div class="note">Cập nhật: ${formatDate(order.update_time)}</div>
                     </div>
                     <div class="col">
@@ -371,7 +371,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
 
             // Remove placeholders and empty nodes for missing data
             document.querySelectorAll('#orders-list .order-card').forEach(card => {
-                card.querySelectorAll('.pill, .col div, .note').forEach(node => {
+                card.querySelectorAll('.status-pill, .col div, .note').forEach(node => {
                     const t = (node.textContent || '').trim();
                     if (t === '-' || t === '') {
                         node.remove();
@@ -427,6 +427,25 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+        // Map Shopee order status to Vietnamese labels for list view
+        function mapOrderStatus(value) {
+            if (!value) return '';
+            const v = String(value).toUpperCase();
+            switch (v) {
+                case 'READY_TO_SHIP':
+                    return 'Chờ lấy hàng';
+                case 'TO_CONFIRM_RECEIVE':
+                    return 'Chờ xác nhận';
+                case 'COMPLETED':
+                    return 'Hoàn thành';
+                case 'CANCELLED':
+                    return 'Đã hủy';
+                case 'SHIPPED':
+                    return 'Đã giao cho ĐVVC';
+                default:
+                    return value;
+            }
         }
         function mapPayment(value) {
             if (!value) return '';
