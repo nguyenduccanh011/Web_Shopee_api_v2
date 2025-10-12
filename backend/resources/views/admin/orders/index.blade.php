@@ -591,7 +591,10 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         }
 
         function showError(message) {
-            errorAlert.textContent = message;
+            const msg = (message && typeof message === 'string')
+                ? message.replace('Unable to load orders', 'Không tải được danh sách đơn hàng.')
+                : 'Không tải được danh sách đơn hàng.';
+            errorAlert.textContent = msg;
             errorAlert.style.display = 'block';
         }
 
@@ -677,6 +680,89 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         function highlightCard(card){
             document.querySelectorAll('#orders-list [data-order-sn]').forEach(el => el.classList.remove('selected'));
             card.classList.add('selected');
+        }
+
+        // Runtime fixes for Vietnamese labels and garbled text
+        function fixOrderHeaders() {
+            const hdr = document.querySelector('.order-header');
+            if (!hdr) return;
+            const cells = hdr.querySelectorAll('div');
+            if (cells.length >= 5) {
+                cells[0].textContent = 'Sản phẩm';
+                cells[1].textContent = 'Tổng đơn hàng';
+                cells[2].textContent = 'Trạng thái';
+                cells[3].textContent = 'Đơn vị vận chuyển';
+                cells[4].textContent = 'Thao tác';
+            }
+        }
+
+        function fixOrderListTexts() {
+            // Empty state placeholder
+            document.querySelectorAll('#orders-list .subtle-text').forEach(el => {
+                if (el.textContent.includes('?') || el.textContent.trim() === '') {
+                    el.textContent = 'Không có dữ liệu';
+                }
+            });
+
+            // Each order card
+            document.querySelectorAll('#orders-list .order-card').forEach(card => {
+                // Buyer fallback label
+                const buyerLabel = card.querySelector('.buyer span:last-child');
+                if (buyerLabel && (buyerLabel.textContent.includes('?') || buyerLabel.textContent.trim() === '')) {
+                    buyerLabel.textContent = 'Người mua';
+                }
+
+                // Order code prefix -> Mã đơn hàng
+                const code = card.querySelector('.order-code');
+                if (code) {
+                    const txt = code.textContent || '';
+                    const orderSnMatch = txt.match(/([A-Z0-9\-]+)\s*$/i);
+                    const sn = orderSnMatch ? orderSnMatch[1] : txt;
+                    code.textContent = 'Mã đơn hàng ' + sn;
+                }
+
+                // Product title fallback
+                const title = card.querySelector('.product .title');
+                if (title && title.textContent.includes('?')) {
+                    title.textContent = 'Sản phẩm';
+                }
+
+                // Update time note label
+                card.querySelectorAll('.note').forEach(node => {
+                    const txt = (node.textContent || '').trim();
+                    if (txt.includes('?') && txt.includes(':')) {
+                        const tail = txt.split(':').slice(1).join(':').trim();
+                        node.textContent = 'Cập nhật' + (tail ? ': ' + tail : ':');
+                    }
+                });
+
+                // Link labels
+                card.querySelectorAll('a.action-link').forEach(a => {
+                    if (a.textContent.includes('ti') && a.textContent.includes('?')) {
+                        a.textContent = 'Xem chi tiết';
+                    }
+                    if ((a.getAttribute('title') || '').includes('?')) {
+                        a.setAttribute('title', 'Chưa triển khai');
+                    }
+                    if (a.textContent.includes('Ghi') && a.textContent.includes('?')) {
+                        a.textContent = 'Ghi chú';
+                    }
+                });
+            });
+        }
+
+        // Ensure headers are fixed on load
+        document.addEventListener('DOMContentLoaded', () => {
+            fixOrderHeaders();
+        });
+
+        // Wrap renderOrders to run fixes after render
+        if (typeof renderOrders === 'function') {
+            const __renderOrders = renderOrders;
+            renderOrders = function(payload) {
+                __renderOrders(payload);
+                try { fixOrderHeaders(); fixOrderListTexts(); } catch (_) {}
+            }
         }
 </script>
 @endpush
