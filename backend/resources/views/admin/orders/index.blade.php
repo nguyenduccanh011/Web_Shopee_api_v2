@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+﻿@extends('layouts.admin')
 
 @section('title', 'Shopee Orders Dashboard')
 
@@ -106,43 +106,43 @@
         </div>
 
         <div class="card">
-            <h2>Danh sách đơn hàng</h2>
+            <h2>Danh sÃ¡ch Ä‘Æ¡n hÃ ng</h2>
             <div class="alert" id="error-alert"></div>
-            <div class="loading" id="loading-indicator">Đang tải đơn hàng...</div>
+            <div class="loading" id="loading-indicator">Äang táº£i Ä‘Æ¡n hÃ ng...</div>
             <div class="tabs" id="status-tabs">
-                <button type="button" class="tab-btn active" data-status="">Tất cả</button>
-                <button type="button" class="tab-btn" data-status="UNPAID">Chờ xác nhận</button>
-                <button type="button" class="tab-btn" data-status="READY_TO_SHIP">Chờ lấy hàng</button>
-                <button type="button" class="tab-btn" data-status="SHIPPED">Đang giao</button>
-                <button type="button" class="tab-btn" data-status="COMPLETED">Đã giao</button>
-                <button type="button" class="tab-btn" data-status="TO_RETURN">Trả hàng/Hoàn tiền</button>
+                <button type="button" class="tab-btn active" data-status="">Táº¥t cáº£</button>
+                <button type="button" class="tab-btn" data-status="UNPAID">Chá» xÃ¡c nháº­n</button>
+                <button type="button" class="tab-btn" data-status="READY_TO_SHIP">Chá» láº¥y hÃ ng</button>
+                <button type="button" class="tab-btn" data-status="SHIPPED">Äang giao</button>
+                <button type="button" class="tab-btn" data-status="COMPLETED">ÄÃ£ giao</button>
+                <button type="button" class="tab-btn" data-status="TO_RETURN">Tráº£ hÃ ng/HoÃ n tiá»n</button>
             </div>
             <form id="order-filters" class="filters">
                 <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
                 <input type="hidden" id="status" name="status" value="">
                 <div>
-                    <label for="q_field">Tìm kiếm</label>
+                    <label for="q_field">TÃ¬m kiáº¿m</label>
                     <select id="q_field" name="q_field">
-                        <option value="order_sn" selected>Mã đơn hàng</option>
-                        <option value="tracking_no">Mã vận đơn</option>
-                        <option value="buyer">Người mua</option>
+                        <option value="order_sn" selected>MÃ£ Ä‘Æ¡n hÃ ng</option>
+                        <option value="tracking_no">MÃ£ váº­n Ä‘Æ¡n</option>
+                        <option value="buyer">NgÆ°á»i mua</option>
                         <option value="sku">SKU</option>
                     </select>
                 </div>
                 <div>
-                    <label for="q">Nhập từ khóa</label>
-                    <input type="text" id="q" name="q" placeholder="Nhập để tìm...">
+                    <label for="q">Nháº­p tá»« khÃ³a</label>
+                    <input type="text" id="q" name="q" placeholder="Nháº­p Ä‘á»ƒ tÃ¬m...">
                 </div>
                 <div>
-                    <label for="from">Từ ngày</label>
+                    <label for="from">Tá»« ngÃ y</label>
                     <input type="date" id="from" name="from" value="{{ $defaultFrom }}">
                 </div>
                 <div>
-                    <label for="to">Đến ngày</label>
+                    <label for="to">Äáº¿n ngÃ y</label>
                     <input type="date" id="to" name="to" value="{{ $defaultTo }}">
                 </div>
                 <div>
-                    <label for="per_page">Số dòng/trang</label>
+                    <label for="per_page">Sá»‘ dÃ²ng/trang</label>
                     <select id="per_page" name="per_page">
                         <option value="20" selected>20</option>
                         <option value="50">50</option>
@@ -150,8 +150,8 @@
                     </select>
                 </div>
                 <div style="display:flex; gap:8px;">
-                    <button type="submit" class="primary" style="flex:1;">Áp dụng</button>
-                    <button type="button" id="reset-filters" class="secondary" style="flex:1;">Đặt lại</button>
+                    <button type="submit" class="primary" style="flex:1;">Ãp dá»¥ng</button>
+                    <button type="button" id="reset-filters" class="secondary" style="flex:1;">Äáº·t láº¡i</button>
                 </div>
             </form>
         </div>
@@ -159,10 +159,10 @@
         <div class="split">
             <div class="card">
                 <div class="toolbar">
-                    <div class="summary" id="result-summary">Đang hiển thị 0 đơn</div>
+                    <div class="summary" id="result-summary">Äang hiá»ƒn thá»‹ 0 Ä‘Æ¡n</div>
                     <div class="right">
-                        <button type="button" class="secondary ghost" title="Chưa triển khai">Xuất</button>
-                        <button type="button" class="secondary ghost" title="Chưa triển khai">Lịch sử Xuất Báo cáo</button>
+                        <button type="button" class="secondary ghost" title="ChÆ°a triá»ƒn khai">Xuáº¥t</button>
+                        <button type="button" class="secondary ghost" title="ChÆ°a triá»ƒn khai">Lá»‹ch sá»­ Xuáº¥t BÃ¡o cÃ¡o</button>
                     </div>
                 </div>
                 <div class="toolbar" style="margin-top:8px;">
@@ -180,14 +180,14 @@
                     </div>
                 </div>
                 <div class="order-header">
-                    <div>Sản phẩm</div>
-                    <div>Tổng Đơn hàng</div>
-                    <div>Trạng thái</div>
-                    <div>Đơn vị vận chuyển</div>
-                    <div>Thao tác</div>
+                    <div>Sáº£n pháº©m</div>
+                    <div>Tá»•ng ÄÆ¡n hÃ ng</div>
+                    <div>Tráº¡ng thÃ¡i</div>
+                    <div>ÄÆ¡n vá»‹ váº­n chuyá»ƒn</div>
+                    <div>Thao tÃ¡c</div>
                 </div>
                 <div class="order-list" id="orders-list" style="margin-top:8px;">
-                    <div class="subtle-text">Không có dữ liệu</div>
+                    <div class="subtle-text">KhÃ´ng cÃ³ dá»¯ liá»‡u</div>
                 </div>
             </div>
 
@@ -314,7 +314,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             } catch (error) {
                 console.error(error);
                 showError(error.message || 'Unable to load orders');
-                ordersList.innerHTML = '<div class="subtle-text">Không tải được danh sách đơn hàng.</div>';
+                ordersList.innerHTML = '<div class="subtle-text">KhÃ´ng táº£i Ä‘Æ°á»£c danh sÃ¡ch Ä‘Æ¡n hÃ ng.</div>';
                 resetEscrow();
             } finally {
                 showLoading(false);
@@ -323,10 +323,10 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
 
         function renderOrders(payload) {
             const orders = payload.data || [];
-            resultSummary.textContent = `Hiển thị ${orders.length} đơn (trang ${payload.meta.current_page} / ${payload.meta.last_page})`;
+            resultSummary.textContent = `Hiá»ƒn thá»‹ ${orders.length} Ä‘Æ¡n (trang ${payload.meta.current_page} / ${payload.meta.last_page})`;
 
             if (!orders.length) {
-                ordersList.innerHTML = '<div class="subtle-text">Không có đơn nào khớp bộ lọc.</div>';
+                ordersList.innerHTML = '<div class="subtle-text">KhÃ´ng cÃ³ Ä‘Æ¡n nÃ o khá»›p bá»™ lá»c.</div>';
                 detailBadge.textContent = 'Select an order';
                 detailTarget.textContent = 'Select an order to view details.';
                 resetEscrow();
@@ -338,14 +338,14 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                     <div class="card-head">
                         <div class="buyer">
                             <span class="buyer-avatar">${(order.buyer_username || '?').toString().slice(0,1).toUpperCase()}</span>
-                            <span>${escapeHtml(order.buyer_username || 'Người mua')}</span>
+                            <span>${escapeHtml(order.buyer_username || 'NgÆ°á»i mua')}</span>
                         </div>
-                        <div class="order-code">Mã đơn hàng ${escapeHtml(order.order_sn)}</div>
+                        <div class="order-code">MÃ£ Ä‘Æ¡n hÃ ng ${escapeHtml(order.order_sn)}</div>
                     </div>
                     <div class="product">
                         ${order.first_item && order.first_item.image ? `<img class=\"thumb\" src=\"${escapeHtml(order.first_item.image)}\" alt=\"\">` : `<div class=\"thumb\"></div>`}
                         <div class="meta">
-                            <div class="title">${escapeHtml(order.first_item?.item_name || 'Sản phẩm')}</div>
+                            <div class="title">${escapeHtml(order.first_item?.item_name || 'Sáº£n pháº©m')}</div>
                             <div class="note">${escapeHtml(order.first_item?.model_name || '')} ${order.first_item?.quantity ? ('x' + order.first_item.quantity) : ''}</div>
                         </div>
                     </div>
@@ -354,8 +354,8 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                         <div class="note">${escapeHtml(mapPayment(order.payment_method))}</div>
                     </div>
                     <div class="col">
-                        <span class="pill">${escapeHtml(order.order_status || '-')}</span>
-                        <div class="note">Cập nhật: ${formatDate(order.update_time)}</div>
+                        <span class="pill">${escapeHtml(mapOrderStatus(order.order_status) || '-')}</span>
+                        <div class="note">Cáº­p nháº­t: ${formatDate(order.update_time)}</div>
                     </div>
                     <div class="col">
                         <div>${escapeHtml(order.shipping_type || '-')}</div>
@@ -363,8 +363,8 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                         <div class="note">${escapeHtml(order.tracking_number || '')}</div>
                     </div>
                     <div class="col" style="align-items:flex-end;">
-                        <a href="${orderDetailBase}/${encodeURIComponent(order.order_sn)}" class="action-link">Xem chi tiết</a>
-                        <a href="#" class="action-link" title="Chưa triển khai" onclick="event.preventDefault()">Ghi chú</a>
+                        <a href="${orderDetailBase}/${encodeURIComponent(order.order_sn)}" class="action-link">Xem chi tiáº¿t</a>
+                        <a href="#" class="action-link" title="ChÆ°a triá»ƒn khai" onclick="event.preventDefault()">Ghi chÃº</a>
                     </div>
                 </div>
             `).join('');
@@ -377,7 +377,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                         node.remove();
                     }
                 });
-                // Remove note lines like "Cập nhật:" without value
+                // Remove note lines like "Cáº­p nháº­t:" without value
                 card.querySelectorAll('.note').forEach(node => {
                     const t = (node.textContent || '').trim();
                     if (/^C.+?p\s*.+?:\s*$/i.test(t)) {
@@ -431,8 +431,8 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         function mapPayment(value) {
             if (!value) return '';
             const v = String(value).toLowerCase();
-            if (v === 'cash on delivery' || v === 'cod') return 'Thanh toán khi nhận hàng';
-            if (v === 'shopeepay linked bank account' || v === 'shopeepay/bank linked' || v === 'shopeepay bank') return 'ShopeePay/Ngân hàng liên kết';
+            if (v === 'cash on delivery' || v === 'cod') return 'Thanh toÃ¡n khi nháº­n hÃ ng';
+            if (v === 'shopeepay linked bank account' || v === 'shopeepay/bank linked' || v === 'shopeepay bank') return 'ShopeePay/NgÃ¢n hÃ ng liÃªn káº¿t';
             if (v === 'spaylater' || v === 's pay later') return 'SPayLater';
             return value;
         }
@@ -619,7 +619,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         ordersList.addEventListener('click', event => {
             const linkEl = event.target.closest('a');
             if (linkEl) {
-                return; // allow default for explicit links (e.g., Xem chi tiết)
+                return; // allow default for explicit links (e.g., Xem chi tiáº¿t)
             }
             const card = event.target.closest('[data-order-sn]');
             if (!card) return;
