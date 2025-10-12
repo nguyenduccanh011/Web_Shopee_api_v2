@@ -512,6 +512,28 @@ class ShopeeClient
         return $response->json();
     }
 
+    public function getChannelList(string $accessToken, int $shopId): array
+    {
+        $timestamp = time();
+        $path = '/api/v2/logistics/get_channel_list';
+        $query = array_merge(
+            $this->signedQuery($path, $timestamp, [
+                ShopeeSignature::CONTEXT_ACCESS_TOKEN => $accessToken,
+                ShopeeSignature::CONTEXT_SHOP_ID => $shopId,
+            ]),
+            [
+                'access_token' => $accessToken,
+                'shop_id' => $shopId,
+            ]
+        );
+
+        $response = Http::timeout(config('shopee.timeout', 30))
+            ->withHeaders($this->commonHeaders())
+            ->get($this->host() . $path, $query);
+
+        return $response->json();
+    }
+
     public function getEscrowList(string $accessToken, int $shopId, int $releaseTimeFrom, int $releaseTimeTo, int $pageSize = 40, int $pageNo = 1): array
     {
         $timestamp = time();

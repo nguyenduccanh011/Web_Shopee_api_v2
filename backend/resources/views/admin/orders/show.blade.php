@@ -185,7 +185,7 @@ const fmtNumber = (v) => (v == null ? '-' : String(v));
 const setText = (el, txt) => { const node = document.getElementById(el); if (node) node.textContent = txt ?? ''; };
 const setHtml = (el, html) => { const node = document.getElementById(el); if (node) node.innerHTML = html ?? ''; };
 const show = (el) => { const node = document.getElementById(el); if (node) node.style.display = ''; };
-const hide = (el) => { const node = document.getElementById(el); if (node) node.style.display = 'none'; };
+const hide = (el) => { const node = document.getElementById(el); if (node) node.style.display = 'none'; };\n\nfunction mapPayment(value) {\n    if (!value) return '';\n    const v = String(value).toLowerCase();\n    if (v === 'cash on delivery' || v === 'cod') return 'Thanh toán khi nh?n hàng';\n    if (v === 'shopeepay linked bank account' || v === 'shopeepay/bank linked' || v === 'shopeepay bank') return 'ShopeePay/Ngân hàng liên k?t';\n    if (v === 'spaylater' || v === 's pay later') return 'SPayLater';\n    return value;\n}\n
 
 async function loadOrder() {
     hide('status-error'); show('status-loading');

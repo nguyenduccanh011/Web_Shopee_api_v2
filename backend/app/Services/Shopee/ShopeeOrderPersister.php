@@ -94,6 +94,8 @@ class ShopeeOrderPersister
     private function mapOrderAttributes(array $orderPayload, int $shopId, ?int $mainAccountId): array
     {
         $recipient = Arr::get($orderPayload, 'recipient_address', []);
+        $items = Arr::get($orderPayload, 'item_list', []);
+        $totalAmount = $this->computeTotalAmount($orderPayload, $items);
 
         return array_filter([
             'shop_id' => $shopId,
@@ -104,7 +106,7 @@ class ShopeeOrderPersister
             'payment_method' => Arr::get($orderPayload, 'payment_method', Arr::get($orderPayload, 'payment_info.payment_method')),
             'shipping_carrier' => Arr::get($orderPayload, 'shipping_carrier'),
             'cod' => (bool) Arr::get($orderPayload, 'cod', false),
-            'total_amount' => $this->normalizeAmount(Arr::get($orderPayload, 'total_amount', Arr::get($orderPayload, 'price_info.total_amount'))),
+            'total_amount' => $totalAmount,
             'buyer_user_id' => $this->stringify(Arr::get($orderPayload, 'buyer_user_id')),
             'buyer_username' => Arr::get($orderPayload, 'buyer_username'),
             'buyer_note' => Arr::get($orderPayload, 'note'),
@@ -121,6 +123,62 @@ class ShopeeOrderPersister
             'updated_at_remote' => $this->timestampToDateTime(Arr::get($orderPayload, 'update_time')),
             'ship_by_date' => $this->timestampToDateTime(Arr::get($orderPayload, 'ship_by_date')),
         ], static fn ($value) => $value !== null && $value !== '');
+    }
+
+    private function computeTotalAmount(array $orderPayload, array $items): ?string
+    {
+        $candidates = [];
+        $candidates[] = Arr::get($orderPayload, 'total_amount');
+        $candidates[] = Arr::get($orderPayload, 'price_info.total_amount');
+        $candidates[] = Arr::get($orderPayload, 'price_info.order_total');
+        $candidates[] = Arr::get($orderPayload, 'price_info.total');
+        $candidates[] = Arr::get($orderPayload, 'buyer_total_amount');
+
+        // Some responses use list form for price_info
+        $priceInfo = Arr::get($orderPayload, 'price_info');
+        if (is_array($priceInfo) && array_is_list($priceInfo)) {
+            foreach ($priceInfo as $row) {
+                if (!is_array($row)) continue;
+                foreach (['total_amount','order_total','total','buyer_total_amount','amount'] as $k) {
+                    if (isset($row[$k])) { $candidates[] = $row[$k]; }
+                }
+                // sometimes {name: 'total_amount', value: '...'}
+                if (isset($row['name']) && isset($row['value']) && in_array($row['name'], ['total_amount','order_total','total','buyer_total_amount'], true)) {
+                    $candidates[] = $row['value'];
+                }
+            }
+        }
+
+        foreach ($candidates as $val) {
+            $norm = $this->normalizeAmount($val);
+            if ($norm !== null) {
+                return $norm;
+            }
+        }
+
+        // Fallback: sum of model_total_price, else quantity * discounted price
+        $sum = 0.0;
+        $has = false;
+        foreach ($items as $it) {
+            $mt = Arr::get($it, 'model_total_price');
+            if ($mt !== null && is_numeric($mt)) {
+                $sum += (float) $mt;
+                $has = true;
+                continue;
+            }
+            $qty = Arr::get($it, 'model_quantity_purchased');
+            $disc = Arr::get($it, 'model_discounted_price');
+            if (is_numeric($qty) && is_numeric($disc)) {
+                $sum += (float) $qty * (float) $disc;
+                $has = true;
+            }
+        }
+
+        if ($has) {
+            return $this->normalizeAmount($sum);
+        }
+
+        return null;
     }
 
     /**

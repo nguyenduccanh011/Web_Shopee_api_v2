@@ -24,6 +24,8 @@ class OrderController extends Controller
             $request->query('to')
         );
         $shopId = $request->query('shop_id');
+        $q = trim((string) $request->query('q', ''));
+        $qField = (string) $request->query('q_field', '');
 
         $perPage = (int) $request->query('per_page', 20);
         $perPage = max(1, min(100, $perPage));
@@ -31,10 +33,23 @@ class OrderController extends Controller
         $ordersQuery = ShopeeOrder::query()
             ->when($status, fn (Builder $query) => $query->where('order_status', $status))
             ->when($shopId !== null && $shopId !== '', fn (Builder $query) => $query->where('shop_id', (int) $shopId))
+            ->when($q !== '', function (Builder $query) use ($q, $qField) {
+                $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $q) . '%';
+                return match (strtolower($qField)) {
+                    'tracking_no', 'tracking_number' => $query->whereHas('packages', fn (Builder $q2) => $q2->where('tracking_number', 'like', $like)),
+                    'buyer', 'buyer_username' => $query->where('buyer_username', 'like', $like),
+                    'sku' => $query->where(function (Builder $q2) use ($like) {
+                        $q2->whereHas('items', fn (Builder $qi) => $qi->where('model_sku', 'like', $like))
+                           ->orWhereHas('items', fn (Builder $qi) => $qi->where('item_sku', 'like', $like));
+                    }),
+                    default => $query->where('order_sn', 'like', $like),
+                };
+            })
             ->whereBetween(
                 DB::raw('COALESCE(updated_at_remote, placed_at, created_at)'),
                 [$from->toDateTimeString(), $to->toDateTimeString()]
             )
+            ->with(['items', 'packages'])
             ->withCount([
                 'items as item_count',
                 'packages as package_count',
@@ -60,6 +75,8 @@ class OrderController extends Controller
                 'from' => $from->toAtomString(),
                 'to' => $to->toAtomString(),
                 'shop_id' => $shopId,
+                'q' => $q !== '' ? $q : null,
+                'q_field' => $qField !== '' ? $qField : null,
             ],
         ]);
     }
@@ -138,14 +155,43 @@ class OrderController extends Controller
 
     private function transformSummary(ShopeeOrder $order): array
     {
+        $firstItem = $order->items->first();
+        $firstPackage = $order->packages->first();
+        $firstImage = $firstItem ? (Arr::get($firstItem->payload ?? [], 'image_info.image_url')) : null;
+        if (! $firstImage) {
+            $firstImage = Arr::get($order->payload ?? [], 'item_list.0.image_info.image_url');
+        }
+        $pkgPayload = $firstPackage->payload ?? [];
+        $shippingType = app(\App\Services\Shopee\LogisticsChannelMapper::class)
+            ->nameFor($firstPackage->logistics_channel_id ?? null, $pkgPayload);
+        // Compute a safe total when DB total is missing
+        $computedTotal = null;
+        if ($order->total_amount === null) {
+            $pi = Arr::get($order->payload ?? [], 'price_info.total_amount');
+            if (is_numeric($pi)) {
+                $computedTotal = (float) $pi;
+            } else {
+                $sum = 0.0;
+                foreach ($order->items as $it) {
+                    if ($it->model_total_price !== null && is_numeric($it->model_total_price)) {
+                        $sum += (float) $it->model_total_price;
+                    }
+                }
+                $computedTotal = $sum > 0 ? $sum : null;
+            }
+        }
+
         return [
             'order_sn' => $order->order_sn,
             'order_status' => $order->order_status,
-            'total_amount' => $order->total_amount !== null ? (float) $order->total_amount : null,
+            'total_amount' => $order->total_amount !== null ? (float) $order->total_amount : $computedTotal,
             'currency' => $order->currency,
             'cod' => (bool) $order->cod,
             'payment_method' => $order->payment_method,
             'shipping_carrier' => $order->shipping_carrier,
+            'tracking_number' => $firstPackage->tracking_number ?? null,
+            'logistics_channel_id' => $firstPackage->logistics_channel_id ?? null,
+            'shipping_type' => $shippingType,
             'create_time' => $this->formatTimestamp($order->payload['create_time'] ?? null, $this->toImmutable($order->placed_at ?? $order->created_at)),
             'update_time' => $this->formatTimestamp($order->payload['update_time'] ?? null, $this->toImmutable($order->updated_at_remote ?? $order->updated_at)),
             'ship_by_date' => $this->formatTimestamp($order->payload['ship_by_date'] ?? null, $this->toImmutable($order->ship_by_date)),
@@ -153,6 +199,14 @@ class OrderController extends Controller
             'region' => $order->region,
             'item_count' => $order->item_count ?? $order->items()->count(),
             'package_count' => $order->package_count ?? $order->packages()->count(),
+            'first_item' => $firstItem ? [
+                'item_name' => $firstItem->item_name,
+                'model_name' => $firstItem->model_name,
+                'quantity' => $firstItem->model_quantity_purchased,
+                'item_sku' => $firstItem->item_sku,
+                'model_sku' => $firstItem->model_sku,
+                'image' => $firstImage,
+            ] : null,
         ];
     }
 

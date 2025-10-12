@@ -4,6 +4,7 @@ namespace App\Services\Shopee;
 
 use App\Models\ShopeeToken;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 class ShopeeLogisticsService
@@ -37,6 +38,38 @@ class ShopeeLogisticsService
         return $response;
     }
 
+    /**
+     * Return a map of logistics_channel_id => logistics_channel_name for the active shop (or given shop).
+     * Cached to reduce API calls.
+     */
+    public function getChannelMap(?int $shopId = null, int $ttlSeconds = 86400): array
+    {
+        $token = $this->resolveActiveToken($shopId);
+        $cacheKey = sprintf('shopee:logistics:channels:%s', $token->shop_id);
+
+        return Cache::remember($cacheKey, $ttlSeconds, function () use ($token) {
+            $resp = $this->client->getChannelList($token->access_token, $token->shop_id);
+
+            if (($resp['error'] ?? '') === 'error_auth') {
+                // try refresh once
+                $fresh = $this->tokenManager->refresh($token);
+                $resp = $this->client->getChannelList($fresh->access_token, $fresh->shop_id);
+            }
+
+            $list = $resp['response']['logistics_channel_list'] ?? [];
+            $map = [];
+            foreach ($list as $row) {
+                $id = $row['logistics_channel_id'] ?? null;
+                $name = $row['logistics_channel_name'] ?? null;
+                if ($id !== null && $name) {
+                    $map[(int) $id] = (string) $name;
+                }
+            }
+
+            return $map;
+        });
+    }
+
     private function ensureFreshToken(ShopeeToken $token): ShopeeToken
     {
         if (
@@ -65,4 +98,3 @@ class ShopeeLogisticsService
         return $token;
     }
 }
-

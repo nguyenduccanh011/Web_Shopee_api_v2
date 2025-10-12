@@ -30,8 +30,7 @@
         .pagination button { width: auto; padding: 8px 12px; }
         .summary { font-size: 13px; color: #4b5563; }
         .detail { white-space: pre-wrap; background: #111827; color: #d1d5db; padding: 16px; border-radius: 8px; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; max-height: 420px; overflow-y: auto; }
-        .split { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
-        @media (max-width: 1024px) { .split { grid-template-columns: 1fr; } }
+        .split { display: grid; grid-template-columns: 1fr; gap: 16px; }
         .badge { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px; font-size: 11px; background: #fde68a; color: #92400e; margin-left: 6px; }
         .alert { background: #fee2e2; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; display: none; }
         .loading { font-size: 14px; color: #2563eb; display: none; }
@@ -42,6 +41,43 @@
         .metric-card span { font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
         .metric-card strong { font-size: 16px; color: #111827; }
         .subtle-text { font-size: 12px; color: #6b7280; margin-bottom: 12px; }
+        /* Tabs */
+        .tabs { display: flex; gap: 12px; border-bottom: 1px solid #e5e7eb; margin-bottom: 12px; }
+        .tab-btn { background: transparent; border: none; padding: 10px 0; margin: 0 12px 0 0; color: #6b7280; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; }
+        .tab-btn.active { color: #111827; border-color: #ef4444; }
+        /* Card list */
+        .order-list { display: flex; flex-direction: column; gap: 12px; }
+        .order-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 2.6fr 1fr 1fr 1fr 0.8fr; gap: 12px; align-items: center; cursor: pointer; }
+        .order-card:hover { border-color: #c7d2fe; background: #f9fafb; }
+        .order-card .card-head {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            /* Make header bar stand out and span full width */
+            background: #eef2f7; /* slightly darker than card bg */
+            border-bottom: 1px solid #e5e7eb;
+            margin: -12px -12px 12px -12px; /* bleed to card edges */
+            padding: 10px 12px;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        .buyer { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: #111827; }
+        .buyer-avatar { width: 24px; height: 24px; border-radius: 999px; background: #e5e7eb; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #6b7280; }
+        .order-code { font-size: 13px; color: #4b5563; }
+        .order-card .product { display: flex; gap: 10px; align-items: center; }
+        .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid #e5e7eb; background: #f3f4f6; }
+        .product .meta { display: flex; flex-direction: column; gap: 4px; }
+        .product .title { font-weight: 600; color: #111827; }
+        .product .note { font-size: 12px; color: #6b7280; }
+        .order-card .col { display: flex; flex-direction: column; gap: 4px; }
+        .order-sn { font-weight: 600; color: #2563eb; text-decoration: none; }
+        .action-link { color: #2563eb; text-decoration: none; font-size: 13px; }
+        .pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #0c4a6e; width: fit-content; }
+        .toolbar .right { display: flex; gap: 8px; align-items: center; }
+        .ghost { background: #f3f4f6; color: #111827; }
+        /* Column header above list */
+        .order-header { display: grid; grid-template-columns: 2.6fr 1fr 1fr 1fr 0.8fr; gap: 12px; align-items: center; padding: 10px 12px; color: #6b7280; font-weight: 600; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px; }
 </style>
 @endpush
 
@@ -70,30 +106,43 @@
         </div>
 
         <div class="card">
-            <h2>Filters</h2>
+            <h2>Danh sách đơn hàng</h2>
             <div class="alert" id="error-alert"></div>
-            <div class="loading" id="loading-indicator">Loading orders...</div>
+            <div class="loading" id="loading-indicator">Đang tải đơn hàng...</div>
+            <div class="tabs" id="status-tabs">
+                <button type="button" class="tab-btn active" data-status="">Tất cả</button>
+                <button type="button" class="tab-btn" data-status="UNPAID">Chờ xác nhận</button>
+                <button type="button" class="tab-btn" data-status="READY_TO_SHIP">Chờ lấy hàng</button>
+                <button type="button" class="tab-btn" data-status="SHIPPED">Đang giao</button>
+                <button type="button" class="tab-btn" data-status="COMPLETED">Đã giao</button>
+                <button type="button" class="tab-btn" data-status="TO_RETURN">Trả hàng/Hoàn tiền</button>
+            </div>
             <form id="order-filters" class="filters">
                 <input type="hidden" name="shop_id" value="{{ $activeShopId }}">
+                <input type="hidden" id="status" name="status" value="">
                 <div>
-                    <label for="status">Status</label>
-                    <select id="status" name="status">
-                        <option value="">All statuses</option>
-                        @foreach($statuses as $status)
-                            <option value="{{ $status->value }}">{{ $status->value }}</option>
-                        @endforeach
+                    <label for="q_field">Tìm kiếm</label>
+                    <select id="q_field" name="q_field">
+                        <option value="order_sn" selected>Mã đơn hàng</option>
+                        <option value="tracking_no">Mã vận đơn</option>
+                        <option value="buyer">Người mua</option>
+                        <option value="sku">SKU</option>
                     </select>
                 </div>
                 <div>
-                    <label for="from">From</label>
+                    <label for="q">Nhập từ khóa</label>
+                    <input type="text" id="q" name="q" placeholder="Nhập để tìm...">
+                </div>
+                <div>
+                    <label for="from">Từ ngày</label>
                     <input type="date" id="from" name="from" value="{{ $defaultFrom }}">
                 </div>
                 <div>
-                    <label for="to">To</label>
+                    <label for="to">Đến ngày</label>
                     <input type="date" id="to" name="to" value="{{ $defaultTo }}">
                 </div>
                 <div>
-                    <label for="per_page">Per page</label>
+                    <label for="per_page">Số dòng/trang</label>
                     <select id="per_page" name="per_page">
                         <option value="20" selected>20</option>
                         <option value="50">50</option>
@@ -101,8 +150,8 @@
                     </select>
                 </div>
                 <div style="display:flex; gap:8px;">
-                    <button type="submit" class="primary" style="flex:1;">Apply filters</button>
-                    <button type="button" id="reset-filters" class="secondary" style="flex:1;">Reset</button>
+                    <button type="submit" class="primary" style="flex:1;">Áp dụng</button>
+                    <button type="button" id="reset-filters" class="secondary" style="flex:1;">Đặt lại</button>
                 </div>
             </form>
         </div>
@@ -110,7 +159,13 @@
         <div class="split">
             <div class="card">
                 <div class="toolbar">
-                    <div class="summary" id="result-summary">Showing 0 orders</div>
+                    <div class="summary" id="result-summary">Đang hiển thị 0 đơn</div>
+                    <div class="right">
+                        <button type="button" class="secondary ghost" title="Chưa triển khai">Xuất</button>
+                        <button type="button" class="secondary ghost" title="Chưa triển khai">Lịch sử Xuất Báo cáo</button>
+                    </div>
+                </div>
+                <div class="toolbar" style="margin-top:8px;">
                     <div class="pagination" style="align-items:center; gap:12px;">
                         <form method="POST" action="{{ route('admin.orders.sync') }}" id="sync-form" style="display:inline-flex; gap:8px; align-items:center;">
                             @csrf
@@ -124,23 +179,16 @@
                         <button type="button" id="next-page" class="secondary" disabled>Next &rarr;</button>
                     </div>
                 </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Order SN</th>
-                            <th>Status</th>
-                            <th>Total</th>
-                            <th>Payment</th>
-                            <th>Shipping</th>
-                            <th>Updated</th>
-                            <th>Buyer</th>
-                            <th>Region</th>
-                        </tr>
-                    </thead>
-                    <tbody id="orders-body">
-                        <tr><td colspan="8">No data</td></tr>
-                    </tbody>
-                </table>
+                <div class="order-header">
+                    <div>Sản phẩm</div>
+                    <div>Tổng Đơn hàng</div>
+                    <div>Trạng thái</div>
+                    <div>Đơn vị vận chuyển</div>
+                    <div>Thao tác</div>
+                </div>
+                <div class="order-list" id="orders-list" style="margin-top:8px;">
+                    <div class="subtle-text">Không có dữ liệu</div>
+                </div>
             </div>
 
             <div class="card">
@@ -175,7 +223,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         }
         const filtersForm = document.getElementById('order-filters');
         const syncForm = document.getElementById('sync-form');
-        const ordersBody = document.getElementById('orders-body');
+        const ordersList = document.getElementById('orders-list');
         const resultSummary = document.getElementById('result-summary');
         const prevButton = document.getElementById('prev-page');
         const nextButton = document.getElementById('next-page');
@@ -184,6 +232,9 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         const loadingIndicator = document.getElementById('loading-indicator');
         const errorAlert = document.getElementById('error-alert');
         const resetFilters = document.getElementById('reset-filters');
+        const statusTabs = document.getElementById('status-tabs');
+        const qField = document.getElementById('q_field');
+        const qInput = document.getElementById('q');
         const escrowBadge = document.getElementById('escrow-badge');
         const escrowStatus = document.getElementById('escrow-status');
         const escrowSummary = document.getElementById('escrow-summary');
@@ -219,6 +270,8 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             }
             params.set('env', currentEnv);
             params.set('page', page);
+            if (qField && qField.value) params.set('q_field', qField.value);
+            if (qInput && qInput.value) params.set('q', qInput.value.trim());
             return params;
         }
 
@@ -261,7 +314,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             } catch (error) {
                 console.error(error);
                 showError(error.message || 'Unable to load orders');
-                ordersBody.innerHTML = '<tr><td colspan="8">Failed to load orders.</td></tr>';
+                ordersList.innerHTML = '<div class="subtle-text">Không tải được danh sách đơn hàng.</div>';
                 resetEscrow();
             } finally {
                 showLoading(false);
@@ -270,28 +323,68 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
 
         function renderOrders(payload) {
             const orders = payload.data || [];
-            resultSummary.textContent = `Showing ${orders.length} orders (page ${payload.meta.current_page} of ${payload.meta.last_page})`;
+            resultSummary.textContent = `Hiển thị ${orders.length} đơn (trang ${payload.meta.current_page} / ${payload.meta.last_page})`;
 
             if (!orders.length) {
-                ordersBody.innerHTML = '<tr><td colspan="8">No orders match the filters.</td></tr>';
+                ordersList.innerHTML = '<div class="subtle-text">Không có đơn nào khớp bộ lọc.</div>';
                 detailBadge.textContent = 'Select an order';
                 detailTarget.textContent = 'Select an order to view details.';
                 resetEscrow();
                 return;
             }
 
-            ordersBody.innerHTML = orders.map(order => `
-                <tr data-order-sn="${order.order_sn}">
-                    <td><a href="${orderDetailBase}/${encodeURIComponent(order.order_sn)}" class="order-link">${order.order_sn}</a></td>
-                    <td><span class="status-pill">${order.order_status || '-'}</span></td>
-                    <td>${formatCurrency(order.total_amount, order.currency)}</td>
-                    <td>${order.payment_method || '-'}</td>
-                    <td>${order.shipping_carrier || '-'}</td>
-                    <td>${formatDate(order.update_time)}</td>
-                    <td>${order.buyer_username || '-'}</td>
-                    <td>${order.region || '-'}</td>
-                </tr>
+            ordersList.innerHTML = orders.map(order => `
+                <div class="order-card" data-order-sn="${order.order_sn}">
+                    <div class="card-head">
+                        <div class="buyer">
+                            <span class="buyer-avatar">${(order.buyer_username || '?').toString().slice(0,1).toUpperCase()}</span>
+                            <span>${escapeHtml(order.buyer_username || 'Người mua')}</span>
+                        </div>
+                        <div class="order-code">Mã đơn hàng ${escapeHtml(order.order_sn)}</div>
+                    </div>
+                    <div class="product">
+                        ${order.first_item && order.first_item.image ? `<img class=\"thumb\" src=\"${escapeHtml(order.first_item.image)}\" alt=\"\">` : `<div class=\"thumb\"></div>`}
+                        <div class="meta">
+                            <div class="title">${escapeHtml(order.first_item?.item_name || 'Sản phẩm')}</div>
+                            <div class="note">${escapeHtml(order.first_item?.model_name || '')} ${order.first_item?.quantity ? ('x' + order.first_item.quantity) : ''}</div>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="title">${formatCurrency(order.total_amount, order.currency)}</div>
+                        <div class="note">${escapeHtml(mapPayment(order.payment_method))}</div>
+                    </div>
+                    <div class="col">
+                        <span class="pill">${escapeHtml(order.order_status || '-')}</span>
+                        <div class="note">Cập nhật: ${formatDate(order.update_time)}</div>
+                    </div>
+                    <div class="col">
+                        <div>${escapeHtml(order.shipping_type || '-')}</div>
+                        <div>${escapeHtml(order.shipping_carrier || '-')}</div>
+                        <div class="note">${escapeHtml(order.tracking_number || '')}</div>
+                    </div>
+                    <div class="col" style="align-items:flex-end;">
+                        <a href="${orderDetailBase}/${encodeURIComponent(order.order_sn)}" class="action-link">Xem chi tiết</a>
+                        <a href="#" class="action-link" title="Chưa triển khai" onclick="event.preventDefault()">Ghi chú</a>
+                    </div>
+                </div>
             `).join('');
+
+            // Remove placeholders and empty nodes for missing data
+            document.querySelectorAll('#orders-list .order-card').forEach(card => {
+                card.querySelectorAll('.pill, .col div, .note').forEach(node => {
+                    const t = (node.textContent || '').trim();
+                    if (t === '-' || t === '') {
+                        node.remove();
+                    }
+                });
+                // Remove note lines like "Cập nhật:" without value
+                card.querySelectorAll('.note').forEach(node => {
+                    const t = (node.textContent || '').trim();
+                    if (/^C.+?p\s*.+?:\s*$/i.test(t)) {
+                        node.remove();
+                    }
+                });
+            });
         }
 
         function updatePagination() {
@@ -301,7 +394,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
 
         function formatCurrency(amount, currency) {
             if (amount === null || amount === undefined) {
-                return '-';
+                return '';
             }
             try {
                 const formatter = new Intl.NumberFormat(undefined, {
@@ -316,7 +409,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         }
 
         function formatDate(value) {
-            if (!value) return '-';
+            if (!value) return '';
             try {
                 return new Date(value).toLocaleString();
             } catch (_error) {
@@ -334,6 +427,14 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+        function mapPayment(value) {
+            if (!value) return '';
+            const v = String(value).toLowerCase();
+            if (v === 'cash on delivery' || v === 'cod') return 'Thanh toán khi nhận hàng';
+            if (v === 'shopeepay linked bank account' || v === 'shopeepay/bank linked' || v === 'shopeepay bank') return 'ShopeePay/Ngân hàng liên kết';
+            if (v === 'spaylater' || v === 's pay later') return 'SPayLater';
+            return value;
         }
 
         function formatMetric(value) {
@@ -493,6 +594,11 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             document.getElementById('from').value = '{{ $defaultFrom }}';
             document.getElementById('to').value = '{{ $defaultTo }}';
             document.getElementById('status').value = '';
+            if (qField) qField.value = 'order_sn';
+            if (qInput) qInput.value = '';
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            const allTab = document.querySelector('.tab-btn[data-status=""]');
+            if (allTab) allTab.classList.add('active');
             document.getElementById('per_page').value = '20';
             currentPage = 1;
             fetchOrders(currentPage);
@@ -510,15 +616,33 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             }
         });
 
-        ordersBody.addEventListener('click', event => {
-            const row = event.target.closest('tr[data-order-sn]');
-            if (!row) {
+        ordersList.addEventListener('click', event => {
+            const linkEl = event.target.closest('a');
+            if (linkEl) {
+                return; // allow default for explicit links (e.g., Xem chi tiết)
+            }
+            const card = event.target.closest('[data-order-sn]');
+            if (!card) return;
+            const orderSn = card.getAttribute('data-order-sn');
+            if (!orderSn) return;
+            // Support Ctrl/Cmd open in new tab
+            if (event.ctrlKey || event.metaKey) {
+                window.open(`${orderDetailBase}/${encodeURIComponent(orderSn)}`, '_blank');
                 return;
             }
-            highlightRow(row);
-            const orderSn = row.getAttribute('data-order-sn');
-            loadOrderDetail(orderSn);
-            loadEscrowDetail(orderSn);
+            window.location.href = `${orderDetailBase}/${encodeURIComponent(orderSn)}`;
+        });
+
+        statusTabs.addEventListener('click', (e) => {
+            const btn = e.target.closest('.tab-btn');
+            if (!btn) return;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const val = btn.getAttribute('data-status') || '';
+            const statusInput = document.getElementById('status');
+            if (statusInput) statusInput.value = val;
+            currentPage = 1;
+            fetchOrders(currentPage);
         });
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -527,8 +651,13 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
         });
 
         function highlightRow(row) {
-            document.querySelectorAll('#orders-body tr').forEach(tr => tr.classList.remove('selected'));
+            document.querySelectorAll('#orders-list [data-order-sn]').forEach(el => el.classList.remove('selected'));
             row.classList.add('selected');
+        }
+
+        function highlightCard(card){
+            document.querySelectorAll('#orders-list [data-order-sn]').forEach(el => el.classList.remove('selected'));
+            card.classList.add('selected');
         }
 </script>
 @endpush
