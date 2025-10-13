@@ -69,12 +69,54 @@ class ShopeeOrderDashboardController extends Controller
 
         try {
             $exitCode = Artisan::call('shopee:fetch-orders', $args);
+            $output = trim((string) Artisan::output());
             $ok = ($exitCode === 0);
-            $message = $ok
-                ? sprintf('Order sync started for shop %s (%s → %s).', $shopId ?? 'n/a', $from->toDateString(), $to->toDateString())
-                : 'Order sync encountered an error. Check logs for details.';
+
+            if ($ok) {
+                $message = sprintf(
+                    'Order sync completed for shop %s (%s — %s).',
+                    $shopId ?? 'n/a',
+                    $from->toDateString(),
+                    $to->toDateString()
+                );
+
+                if ($output !== '') {
+                    $lines = array_values(array_filter(preg_split('/\r?\n/', $output)));
+                    $lastLine = end($lines) ?: null;
+                    if ($lastLine) {
+                        $message .= ' ' . $lastLine;
+                    }
+                }
+            } else {
+                $message = 'Order sync encountered an error. Check logs for details.';
+
+                if ($output !== '') {
+                    $firstLine = preg_split('/\r?\n/', $output)[0] ?? '';
+                    if ($firstLine !== '') {
+                        $message .= ' ' . $firstLine;
+                    }
+                }
+
+                logger()->error('Order sync failed', [
+                    'exit_code' => $exitCode,
+                    'shop_id' => $shopId,
+                    'from' => $from->toIso8601String(),
+                    'to' => $to->toIso8601String(),
+                    'args' => $args,
+                    'output' => $output,
+                ]);
+            }
+
             $statusArr = ['success' => $ok, 'message' => $message];
         } catch (\Throwable $e) {
+            logger()->error('Order sync threw exception', [
+                'shop_id' => $shopId,
+                'from' => $from->toIso8601String(),
+                'to' => $to->toIso8601String(),
+                'args' => $args,
+                'error' => $e->getMessage(),
+            ]);
+
             $statusArr = ['success' => false, 'message' => $e->getMessage()];
         }
 

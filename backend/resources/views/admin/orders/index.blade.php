@@ -216,11 +216,8 @@ const ordersApi = "{{ $apiBaseUrl }}";
 const currentEnv = "{{ config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production') }}";
 const orderDetailBase = "{{ $detailBaseUrl }}";
         const activeShopId = {{ $activeShopId ?? "null" }};
-        const shopField = document.querySelector("input[name='shop_id']");
-
-        if (shopField && activeShopId !== null) {
-            shopField.value = activeShopId;
-        }
+        const shopSelect = document.querySelector("#order-filters select[name='shop_id']");
+        const shopHiddenSync = document.querySelector("#sync-form input[name='shop_id']");
         const filtersForm = document.getElementById('order-filters');
         const syncForm = document.getElementById('sync-form');
         const ordersList = document.getElementById('orders-list');
@@ -263,8 +260,9 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                     params.append(key, value);
                 }
             });
-            if (shopField && shopField.value !== '') {
-                params.set('shop_id', shopField.value);
+            // Prefer the current selection from filters form
+            if (shopSelect && shopSelect.value) {
+                params.set('shop_id', shopSelect.value);
             } else if (activeShopId !== null) {
                 params.set('shop_id', activeShopId);
             }
@@ -287,12 +285,21 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
             if (syncStatus) syncStatus.value = status && status.value ? status.value : '';
             if (syncFrom) syncFrom.value = from && from.value ? from.value : '';
             if (syncTo) syncTo.value = to && to.value ? to.value : '';
+            if (shopHiddenSync && shopSelect) {
+                shopHiddenSync.value = shopSelect.value || '';
+            }
         }
 
         ['status','from','to'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.addEventListener('change', syncSyncForm);
         });
+        if (shopSelect) {
+            shopSelect.addEventListener('change', () => {
+                syncSyncForm();
+                fetchOrders(1);
+            });
+        }
         syncSyncForm();
 
         async function fetchOrders(page = 1) {

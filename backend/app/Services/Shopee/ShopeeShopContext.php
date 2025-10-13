@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Session;
 
 class ShopeeShopContext
 {
-    private const SESSION_KEY = 'shopee_active_shop_id';
+    private const SESSION_KEY_BASE = 'shopee_active_shop_id';
 
     private ?int $cachedShopId = null;
 
@@ -22,22 +22,28 @@ class ShopeeShopContext
         if (App::runningInConsole()) {
             return $this->cachedShopId;
         }
-
-        $sessionValue = Session::get(self::SESSION_KEY);
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $sessionKey = $this->keyForEnv($env);
+        $sessionValue = Session::get($sessionKey);
 
         if ($sessionValue !== null) {
             return (int) $sessionValue;
         }
 
-        $shop = ShopeeShop::query()->orderByDesc('last_authorized_at')->orderByDesc('updated_at')->first();
+        // Pick latest authorized shop within current environment scope
+        $token = ShopeeToken::query()
+            ->where('environment', $env)
+            ->whereNotNull('shop_id')
+            ->orderByDesc('updated_at')
+            ->first();
 
-        if ($shop instanceof ShopeeShop) {
-            return $shop->shop_id;
+        if ($token?->shop_id) {
+            return (int) $token->shop_id;
         }
 
-        $token = ShopeeToken::query()->orderByDesc('updated_at')->first();
-
-        return $token?->shop_id;
+        // Fallback: latest shop record
+        $shop = ShopeeShop::query()->orderByDesc('last_authorized_at')->orderByDesc('updated_at')->first();
+        return $shop?->shop_id;
     }
 
     public function setActiveShopId(?int $shopId): void
@@ -48,11 +54,20 @@ class ShopeeShopContext
             return;
         }
 
+        $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
+        $sessionKey = $this->keyForEnv($env);
+
         if ($shopId === null) {
-            Session::forget(self::SESSION_KEY);
+            Session::forget($sessionKey);
             return;
         }
 
-        Session::put(self::SESSION_KEY, $shopId);
+        Session::put($sessionKey, $shopId);
+    }
+
+    private function keyForEnv(string $env): string
+    {
+        $suffix = strtolower($env) === 'sandbox' ? 'sandbox' : 'production';
+        return self::SESSION_KEY_BASE . ':' . $suffix;
     }
 }
