@@ -103,6 +103,9 @@
                 </select>
                 <button type="submit" class="primary" style="width:auto;">Set active shop</button>
             </form>
+            <div id="range-note" class="subtle-text" style="display:none; margin-top:6px;">
+                Selected date range exceeds 15 days. The sync will run in multiple windows and may take longer.
+            </div>
         </div>
 
         <div class="card">
@@ -300,6 +303,27 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                 fetchOrders(1);
             });
         }
+        function daysBetween(a, b) {
+            try {
+                const da = new Date(a);
+                const db = new Date(b);
+                const ms = Math.abs(db - da);
+                return Math.floor(ms / (1000 * 60 * 60 * 24));
+            } catch { return 0; }
+        }
+        function updateRangeNote() {
+            const from = document.getElementById('from');
+            const to = document.getElementById('to');
+            const note = document.getElementById('range-note');
+            if (!from || !to || !note) return;
+            const d = daysBetween(from.value, to.value);
+            note.style.display = d > 15 ? 'block' : 'none';
+        }
+        ['from','to'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', updateRangeNote);
+        });
+        updateRangeNote();
         syncSyncForm();
 
         async function fetchOrders(page = 1) {

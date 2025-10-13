@@ -98,30 +98,52 @@ class ShopeeFetchOrders extends Command
             $rangeField
         ));
 
+        // Prepare time windows respecting Shopee's 15-day limit
+        $maxWindowSeconds = 15 * 24 * 60 * 60; // 15 days in seconds
+        $windows = [];
+        $cursorApplied = false;
+        $startTs = $timeFrom;
+        while ($startTs < $timeTo) {
+            $endTs = min($timeTo, $startTs + $maxWindowSeconds - 1);
+            $windows[] = [$startTs, $endTs];
+            $startTs = $endTs + 1;
+        }
+
         $totalFetched = 0;
         $newOrders = 0;
         $updatedOrders = 0;
         $syncedOrders = collect();
-        $page = 0;
-        $more = true;
-        $currentCursor = $cursor;
 
-        while ($more) {
-            $page++;
+        foreach ($windows as $index => [$winFrom, $winTo]) {
+            $this->line(sprintf(
+                'Processing window %d/%d: %s -> %s',
+                $index + 1,
+                count($windows),
+                CarbonImmutable::createFromTimestamp($winFrom)->toIso8601String(),
+                CarbonImmutable::createFromTimestamp($winTo)->toIso8601String(),
+            ));
 
-            $response = $client->getOrderList(
+            $page = 0;
+            $more = true;
+            $currentCursor = (!$cursorApplied && $cursor) ? $cursor : null;
+            $cursorApplied = true;
+
+            while ($more) {
+                $page++;
+
+                $response = $client->getOrderList(
                 $token->access_token,
                 $shopId,
                 $rangeField,
-                $timeFrom,
-                $timeTo,
+                $winFrom,
+                $winTo,
                 $pageSize,
                 $currentCursor,
                 $status,
                 $requestPending,
                 $optionalFields,
                 $logisticsChannel ? (int) $logisticsChannel : null
-            );
+                );
 
             if (isset($response['error']) && $response['error']) {
                 $this->error('Shopee API error (order list): ' . $response['error'] . ' - ' . ($response['message'] ?? ''));
@@ -139,13 +161,118 @@ class ShopeeFetchOrders extends Command
                 $nextCursor = null;
             }
 
-            $orderSnBatch = collect($orders)
+                $orderSnBatch = collect($orders)
                 ->map(static fn ($order) => Arr::get($order, 'order_sn'))
                 ->filter()
                 ->values();
 
-            if ($orderSnBatch->isEmpty()) {
-                $this->info(sprintf('No orders returned on page %d.', $page));
+                if ($orderSnBatch->isEmpty()) {
+                    $this->info(sprintf('No orders returned on page %d.', $page));
+
+                    if (! $more || $nextCursor === null) {
+                        break;
+                    }
+
+                    if ($currentCursor !== null && $currentCursor === $nextCursor) {
+                        $this->warn('Next cursor is identical to current cursor; stopping to avoid infinite loop.');
+                        break;
+                    }
+
+                    $currentCursor = $nextCursor;
+                    continue;
+                }
+
+                $this->line(sprintf('Page %d returned %d orders. Fetching details...', $page, $orderSnBatch->count()));
+
+                $totalFetched += $orderSnBatch->count();
+
+                foreach ($orderSnBatch->chunk($detailBatchSize) as $detailChunk) {
+                    $detailResponse = $client->getOrderDetail(
+                        $token->access_token,
+                        $shopId,
+                        $detailChunk->all(),
+                        $detailFields,
+                        $requestPending
+                    );
+
+                    if (isset($detailResponse['error']) && $detailResponse['error']) {
+                        $this->error('Shopee API error (order detail): ' . $detailResponse['error'] . ' - ' . ($detailResponse['message'] ?? ''));
+
+                        return self::FAILURE;
+                    }
+
+                    $orderDetails = Arr::get($detailResponse, 'response.order_list', []);
+
+                    if (empty($orderDetails)) {
+                        $this->warn(sprintf('Detail endpoint returned no payload for chunk (%s).', $detailChunk->implode(', ')));
+                        continue;
+                    }
+
+                    $packageNumbers = collect();
+
+                    foreach ($orderDetails as $orderDetail) {
+                        try {
+                            [$model, $created] = $orderPersister->persist($orderDetail, $shopId, $token->main_account_id);
+                            $syncedOrders->push([
+                                'order_sn' => $model->order_sn,
+                                'status' => $model->order_status,
+                                'total' => $model->total_amount,
+                            ]);
+
+                            $packageNumbers = $packageNumbers->merge(
+                                collect(Arr::get($orderDetail, 'package_list', []))
+                                    ->map(static fn ($package) => Arr::get($package, 'package_number'))
+                                    ->filter()
+                            );
+
+                            if ($created) {
+                                $newOrders++;
+                            } else {
+                                $updatedOrders++;
+                            }
+                        } catch (\Throwable $exception) {
+                            $this->error(sprintf('Failed to persist order %s: %s', Arr::get($orderDetail, 'order_sn', 'unknown'), $exception->getMessage()));
+
+                            return self::FAILURE;
+                        }
+                    }
+
+                    if ($packageNumbers->isNotEmpty()) {
+                        $uniquePackageNumbers = $packageNumbers->unique()->values();
+
+                        $this->line(sprintf(
+                            'Syncing package details for %d package(s)...',
+                            $uniquePackageNumbers->count()
+                        ));
+
+                        foreach ($uniquePackageNumbers->chunk(50) as $packageChunk) {
+                            $packageResponse = $client->getPackageDetail(
+                                $token->access_token,
+                                $shopId,
+                                $packageChunk->all()
+                            );
+
+                            if (isset($packageResponse['error']) && $packageResponse['error']) {
+                                $this->error('Shopee API error (package detail): ' . $packageResponse['error'] . ' - ' . ($packageResponse['message'] ?? ''));
+
+                                return self::FAILURE;
+                            }
+
+                            $packagePayloads = Arr::get($packageResponse, 'response.package_list', []);
+
+                            if (empty($packagePayloads)) {
+                                $this->warn(sprintf(
+                                    'Package detail endpoint returned no payload for chunk (%s).',
+                                    implode(', ', $packageChunk->all())
+                                ));
+
+                                continue;
+                            }
+
+                            $orderPersister->syncPackageDetails($packagePayloads);
+                        }
+                    }
+                }
 
                 if (! $more || $nextCursor === null) {
                     break;
@@ -157,111 +284,7 @@ class ShopeeFetchOrders extends Command
                 }
 
                 $currentCursor = $nextCursor;
-                continue;
             }
-
-            $this->line(sprintf('Page %d returned %d orders. Fetching details...', $page, $orderSnBatch->count()));
-
-            $totalFetched += $orderSnBatch->count();
-
-            foreach ($orderSnBatch->chunk($detailBatchSize) as $detailChunk) {
-                $detailResponse = $client->getOrderDetail(
-                    $token->access_token,
-                    $shopId,
-                    $detailChunk->all(),
-                    $detailFields,
-                    $requestPending
-                );
-
-                if (isset($detailResponse['error']) && $detailResponse['error']) {
-                    $this->error('Shopee API error (order detail): ' . $detailResponse['error'] . ' - ' . ($detailResponse['message'] ?? ''));
-
-                    return self::FAILURE;
-                }
-
-                $orderDetails = Arr::get($detailResponse, 'response.order_list', []);
-
-                if (empty($orderDetails)) {
-                    $this->warn(sprintf('Detail endpoint returned no payload for chunk (%s).', $detailChunk->implode(', ')));
-                    continue;
-                }
-
-                $packageNumbers = collect();
-
-                foreach ($orderDetails as $orderDetail) {
-                    try {
-                        [$model, $created] = $orderPersister->persist($orderDetail, $shopId, $token->main_account_id);
-                        $syncedOrders->push([
-                            'order_sn' => $model->order_sn,
-                            'status' => $model->order_status,
-                            'total' => $model->total_amount,
-                        ]);
-
-                        $packageNumbers = $packageNumbers->merge(
-                            collect(Arr::get($orderDetail, 'package_list', []))
-                                ->map(static fn ($package) => Arr::get($package, 'package_number'))
-                                ->filter()
-                        );
-
-                        if ($created) {
-                            $newOrders++;
-                        } else {
-                            $updatedOrders++;
-                        }
-                    } catch (\Throwable $exception) {
-                        $this->error(sprintf('Failed to persist order %s: %s', Arr::get($orderDetail, 'order_sn', 'unknown'), $exception->getMessage()));
-
-                        return self::FAILURE;
-                    }
-                }
-
-                if ($packageNumbers->isNotEmpty()) {
-                    $uniquePackageNumbers = $packageNumbers->unique()->values();
-
-                    $this->line(sprintf(
-                        'Syncing package details for %d package(s)...',
-                        $uniquePackageNumbers->count()
-                    ));
-
-                    foreach ($uniquePackageNumbers->chunk(50) as $packageChunk) {
-                        $packageResponse = $client->getPackageDetail(
-                            $token->access_token,
-                            $shopId,
-                            $packageChunk->all()
-                        );
-
-                        if (isset($packageResponse['error']) && $packageResponse['error']) {
-                            $this->error('Shopee API error (package detail): ' . $packageResponse['error'] . ' - ' . ($packageResponse['message'] ?? ''));
-
-                            return self::FAILURE;
-                        }
-
-                        $packagePayloads = Arr::get($packageResponse, 'response.package_list', []);
-
-                        if (empty($packagePayloads)) {
-                            $this->warn(sprintf(
-                                'Package detail endpoint returned no payload for chunk (%s).',
-                                implode(', ', $packageChunk->all())
-                            ));
-
-                            continue;
-                        }
-
-                        $orderPersister->syncPackageDetails($packagePayloads);
-                    }
-                }
-            }
-
-            if (! $more || $nextCursor === null) {
-                break;
-            }
-
-            if ($currentCursor !== null && $currentCursor === $nextCursor) {
-                $this->warn('Next cursor is identical to current cursor; stopping to avoid infinite loop.');
-                break;
-            }
-
-            $currentCursor = $nextCursor;
         }
 
         if ($syncedOrders->isNotEmpty()) {
@@ -276,10 +299,6 @@ class ShopeeFetchOrders extends Command
             $newOrders,
             $updatedOrders
         ));
-
-        if ($currentCursor) {
-            $this->line('Next cursor: ' . $currentCursor);
-        }
 
         if ($syncedOrders->isNotEmpty()) {
             $this->table(
