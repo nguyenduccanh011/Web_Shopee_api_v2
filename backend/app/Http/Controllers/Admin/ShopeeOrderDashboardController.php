@@ -41,6 +41,14 @@ class ShopeeOrderDashboardController extends Controller
 
     public function sync(Request $request): RedirectResponse
     {
+        // Long-running sync: extend execution time for HTTP context (best-effort)
+        if (\function_exists('set_time_limit')) {
+            @\set_time_limit(0);
+        }
+        @\ini_set('max_execution_time', '0');
+        @\ini_set('request_terminate_timeout', '0');
+        @\ignore_user_abort(true);
+
         $status = strtoupper((string) ($request->input('status') ?: '')) ?: null;
         $fromInput = $request->input('from');
         $toInput = $request->input('to');
@@ -139,4 +147,3 @@ class ShopeeOrderDashboardController extends Controller
         }
     }
 }
-
