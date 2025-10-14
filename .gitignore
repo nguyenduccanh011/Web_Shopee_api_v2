@@ -1,0 +1,5 @@
+# Dev helper artifacts
+zz_*.txt
+**/zz_*.txt
+diff*.txt
+**/diff*.txt
