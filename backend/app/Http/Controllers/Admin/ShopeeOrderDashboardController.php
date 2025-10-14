@@ -22,15 +22,21 @@ class ShopeeOrderDashboardController extends Controller
 
     public function __invoke(Request $request): View
     {
-        $defaultTo = CarbonImmutable::now()->endOfDay();
-        $defaultFrom = CarbonImmutable::now()->subDays(14)->startOfDay();
+                // Prefill filters from query when available; fallback to defaults
+        $fallbackTo = CarbonImmutable::now()->endOfDay();
+        $fallbackFrom = CarbonImmutable::now()->subDays(14)->startOfDay();
+        $from = $this->parseDateOrDefault($request->query('from'), $fallbackFrom);
+        $to = $this->parseDateOrDefault($request->query('to'), $fallbackTo);
+        if ($from->greaterThan($to)) {
+            [$from, $to] = [$to->startOfDay(), $from->endOfDay()];
+        }
         $activeShopId = $this->shopContext->getActiveShopId();
 
         $env = config('shopee.env', config('shopee.use_sandbox') ? 'sandbox' : 'production');
         return view('admin.orders.index', [
             'statuses' => ShopeeOrderStatus::cases(),
-            'defaultFrom' => $defaultFrom->toDateString(),
-            'defaultTo' => $defaultTo->toDateString(),
+            'defaultFrom' => $from->toDateString(),
+            'defaultTo' => $to->toDateString(),
             'apiBaseUrl' => url('/api/orders'),
             'detailBaseUrl' => url('/admin/orders'),
             'shops' => $this->shopManager->listShopsByEnvironment($env),
@@ -132,7 +138,15 @@ class ShopeeOrderDashboardController extends Controller
             $this->shopContext->setActiveShopId($shopId);
         }
 
-        return redirect()->route('admin.orders.index')->with('status', $statusArr);
+                // Preserve selected filters across redirect so the list reflects the synced window
+        return redirect()
+            ->route('admin.orders.index', [
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+                // Avoid passing 'status' via query to not clash with flash message key
+                'shop_id' => $shopId,
+            ])
+            ->with('status', $statusArr);
     }
 
     private function parseDateOrDefault(?string $value, CarbonImmutable $default): CarbonImmutable
@@ -147,3 +161,9 @@ class ShopeeOrderDashboardController extends Controller
         }
     }
 }
+
+
+
+
+
+

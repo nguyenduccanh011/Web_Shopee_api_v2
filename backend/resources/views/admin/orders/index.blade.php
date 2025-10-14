@@ -45,6 +45,7 @@
         .tabs { display: flex; gap: 12px; border-bottom: 1px solid #e5e7eb; margin-bottom: 12px; }
         .tab-btn { background: transparent; border: none; padding: 10px 0; margin: 0 12px 0 0; color: #6b7280; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; }
         .tab-btn.active { color: #111827; border-color: #ef4444; }
+        .tab-btn .count { margin-left: 6px; color: #6b7280; font-weight: 500; }
         /* Card list */
         .order-list { display: flex; flex-direction: column; gap: 12px; }
         .order-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 2.6fr 1fr 1fr 1fr 0.8fr; gap: 12px; align-items: center; cursor: pointer; }
@@ -354,6 +355,7 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
 
         function renderOrders(payload) {
             const orders = payload.data || [];
+            if (payload && payload.status_counts) { try { updateTabCounts(payload.status_counts); } catch (_) {} }
             resultSummary.textContent = `Hiển thị ${orders.length} đơn (trang ${payload.meta.current_page} / ${payload.meta.last_page})`;
 
             if (!orders.length) {
@@ -779,6 +781,27 @@ const orderDetailBase = "{{ $detailBaseUrl }}";
                         a.textContent = 'Ghi chú';
                     }
                 });
+            });
+        }
+
+        function updateTabCounts(counts) {
+            const buttons = document.querySelectorAll('#status-tabs .tab-btn');
+            buttons.forEach(btn => {
+                const status = btn.getAttribute('data-status') || '';
+                const val = (counts && Object.prototype.hasOwnProperty.call(counts, status)) ? counts[status] : null;
+                let el = btn.querySelector('.count');
+                if (!el) {
+                    el = document.createElement('span');
+                    el.className = 'count';
+                    btn.appendChild(el);
+                }
+                if (val === null || typeof val === 'undefined') {
+                    el.textContent = '';
+                    el.style.display = 'none';
+                } else {
+                    el.textContent = `(${val})`;
+                    el.style.display = '';
+                }
             });
         }
 

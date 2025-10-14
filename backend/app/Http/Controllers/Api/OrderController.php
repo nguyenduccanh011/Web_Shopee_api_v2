@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Enums\ShopeeOrderStatus;
 use App\Models\ShopeeOrder;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -30,9 +31,17 @@ class OrderController extends Controller
         $perPage = (int) $request->query('per_page', 20);
         $perPage = max(1, min(100, $perPage));
 
-        $ordersQuery = ShopeeOrder::query()
-            ->when($status, fn (Builder $query) => $query->where('order_status', $status))
+        // Base query for the current window/shop (used for both list and tab counts)
+        $baseQuery = ShopeeOrder::query()
             ->when($shopId !== null && $shopId !== '', fn (Builder $query) => $query->where('shop_id', (int) $shopId))
+            ->whereBetween(
+                DB::raw('COALESCE(updated_at_remote, placed_at, created_at)'),
+                [$from->toDateTimeString(), $to->toDateTimeString()]
+            );
+
+        // Listing query extends the base with optional status/search filters
+        $ordersQuery = (clone $baseQuery)
+            ->when($status, fn (Builder $query) => $query->where('order_status', $status))
             ->when($q !== '', function (Builder $query) use ($q, $qField) {
                 $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $q) . '%';
                 return match (strtolower($qField)) {
@@ -45,10 +54,6 @@ class OrderController extends Controller
                     default => $query->where('order_sn', 'like', $like),
                 };
             })
-            ->whereBetween(
-                DB::raw('COALESCE(updated_at_remote, placed_at, created_at)'),
-                [$from->toDateTimeString(), $to->toDateTimeString()]
-            )
             ->with(['items', 'packages'])
             ->withCount([
                 'items as item_count',
@@ -61,6 +66,20 @@ class OrderController extends Controller
         $paginated->setCollection(
             $paginated->getCollection()->map(fn (ShopeeOrder $order) => $this->transformSummary($order))
         );
+
+        // Compute per-status counts for tabs (ignore search/status filters; respect shop/date window)
+        $statusValues = ShopeeOrderStatus::values();
+        $statusRows = (clone $baseQuery)
+            ->select('order_status', DB::raw('COUNT(*) as cnt'))
+            ->whereIn('order_status', $statusValues)
+            ->groupBy('order_status')
+            ->pluck('cnt', 'order_status')
+            ->all();
+        $totalCount = (clone $baseQuery)->count();
+        $statusCounts = ['' => $totalCount];
+        foreach ($statusValues as $sv) {
+            $statusCounts[$sv] = (int) ($statusRows[$sv] ?? 0);
+        }
 
         return response()->json([
             'data' => $paginated->items(),
@@ -78,6 +97,7 @@ class OrderController extends Controller
                 'q' => $q !== '' ? $q : null,
                 'q_field' => $qField !== '' ? $qField : null,
             ],
+            'status_counts' => $statusCounts,
         ]);
     }
 
